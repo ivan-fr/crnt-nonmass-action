@@ -662,9 +662,8 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
               have hmod : (2 * j.1) % 2 = 0 := by omega
               simp [hmod]
             | inr j =>
-              have hmod : (2 * j.1 + 1) % 2 ≠ 0 := by omega
               have hdiv : (2 * j.1 + 1) / 2 = j.1 := by omega
-              simp [hmod, hdiv]
+              simp [hdiv]
           right_inv := fun t => by
             by_cases h : t.1 % 2 = 0
             · simp only [h, ↓reduceDIte, Sum.elim_inl]
@@ -963,7 +962,7 @@ theorem mm_1species_general_2k_plus_1_odd (k : ℕ)
         simp_rw [h1, Finset.prod_neg, Finset.card_univ, Fintype.card_fin]
         have hodd : Odd (2 * k + 1) := ⟨k, rfl⟩
         rw [hodd.neg_one_pow, neg_one_mul]
-      rw [hprod_r, mul_neg, neg_neg]
+      rw [hprod_r]
       have hden_ne : (∏ q ∈ Finset.univ.erase t, (a q - a t)) ≠ 0 := by
         rcases Nat.even_or_odd t.1 with hev | hodd
         · exact ne_of_gt ((hdenom_sign t).1 hev)
@@ -1111,9 +1110,8 @@ theorem mm_1species_general_2k_plus_1_odd (k : ℕ)
               have hmod : (2 * j.1) % 2 = 0 := by omega
               simp [hmod]
             | inr j =>
-              have hmod : (2 * j.1 + 1) % 2 ≠ 0 := by omega
               have hdiv : (2 * j.1 + 1) / 2 = j.1 := by omega
-              simp [hmod, hdiv]
+              simp [hdiv]
           right_inv := fun t => by
             by_cases h : t.1 % 2 = 0
             · simp only [h, ↓reduceDIte, Sum.elim_inl]
@@ -1135,7 +1133,7 @@ theorem mm_1species_general_2k_plus_1_odd (k : ℕ)
           ∑ j : Fin k, v j * x / (K j + x) := by
         apply Finset.sum_congr rfl
         intro j _
-        dsimp only [v, K]; ring
+        rfl
       change (∑ j : Fin (k + 1),
           (-A ⟨2 * j.1, by omega⟩ / a ⟨2 * j.1, by omega⟩) * x /
             (a ⟨2 * j.1, by omega⟩ + x)) +
@@ -1302,19 +1300,20 @@ theorem mm_1species_exact_all_m (m : ℕ) :
         fun t => Fin.elim0 t, fun t => Fin.elim0 t, fun _ => by norm_num,
         fun i j h => by exfalso; have := i.2; have := j.2; have : i.1 < j.1 := h; omega, ?_, ?_⟩
       · intro x _
-        simp only [mmRHS, Finset.univ_eq_empty, Finset.sum_empty, add_zero, one_mul]
+        simp only [mmRHS, Fin.sum_univ_zero, add_zero, one_mul]
         constructor
         · intro hx; exact ⟨⟨0, by omega⟩, by linarith⟩
         · rintro ⟨_, rfl⟩; norm_num
       · intro i
         have hf_eq : mmRHS (m := 0) 1 1 Fin.elim0 Fin.elim0 = fun x => 1 - x := by
           ext x
-          simp only [mmRHS, Finset.univ_eq_empty, Finset.sum_empty, add_zero, one_mul]
+          simp only [mmRHS, Fin.sum_univ_zero, add_zero, one_mul]
         rw [hf_eq]
         constructor
         · intro _
           have hd : HasDerivAt (fun x : ℝ => 1 - x) (-1) 1 := by
-            simpa using (hasDerivAt_const (1 : ℝ) (1 : ℝ)).sub (hasDerivAt_id (1 : ℝ))
+            convert (hasDerivAt_const (1 : ℝ) (1 : ℝ)).sub (hasDerivAt_id (1 : ℝ)) using 1
+            norm_num
           rw [hd.deriv]; norm_num
         · rintro ⟨n, hn⟩
           have := i.2
@@ -1326,10 +1325,10 @@ theorem mm_1species_exact_all_m (m : ℕ) :
       let r : Fin (2 * k + 1) → ℝ := fun i => (i.1 : ℝ) + 1
       have ha_pos : ∀ t : Fin (2 * k), 0 < a t := fun t => by dsimp [a]; positivity
       have ha_mono : StrictMono a := fun t1 t2 h => by
-        dsimp [a]; exact add_lt_add_right (Nat.cast_lt.mpr h) 1
+        dsimp [a]; linarith [show (t1.1 : ℝ) < (t2.1 : ℝ) from Nat.cast_lt.mpr h]
       have hr_pos : ∀ i : Fin (2 * k + 1), 0 < r i := fun i => by dsimp [r]; positivity
       have hr_mono : StrictMono r := fun i1 i2 h => by
-        dsimp [r]; exact add_lt_add_right (Nat.cast_lt.mpr h) 1
+        dsimp [r]; linarith [show (i1.1 : ℝ) < (i2.1 : ℝ) from Nat.cast_lt.mpr h]
       rcases mm_1species_general_2k_plus_1 k hk a ha_pos ha_mono r hr_pos hr_mono with
         ⟨v0, d, v, w, hv0, hd, hv, hw, _, hroots, hderiv⟩
       let c : Fin (2 * k) → ℝ := fun t =>
@@ -1410,10 +1409,10 @@ theorem mm_1species_exact_all_m (m : ℕ) :
     let s : ℝ := (2 * k + 2 : ℝ)
     have ha_pos : ∀ t : Fin (2 * k + 1), 0 < a t := fun t => by dsimp [a]; positivity
     have ha_mono : StrictMono a := fun t1 t2 h => by
-      dsimp [a]; exact add_lt_add_right (Nat.cast_lt.mpr h) 1
+      dsimp [a]; linarith [show (t1.1 : ℝ) < (t2.1 : ℝ) from Nat.cast_lt.mpr h]
     have hr_pos : ∀ i : Fin (2 * k + 1), 0 < r i := fun i => by dsimp [r]; positivity
     have hr_mono : StrictMono r := fun i1 i2 h => by
-      dsimp [r]; exact add_lt_add_right (Nat.cast_lt.mpr h) 1
+      dsimp [r]; linarith [show (i1.1 : ℝ) < (i2.1 : ℝ) from Nat.cast_lt.mpr h]
     have hs : ∀ t : Fin (2 * k + 1), a t < s := fun t => by
       dsimp only [a, s]
       have ht : t.1 < 2 * k + 1 := t.2
@@ -1445,9 +1444,8 @@ theorem mm_1species_exact_all_m (m : ℕ) :
               have hmod : (2 * j.1) % 2 = 0 := by omega
               simp [hmod]
             | inr j =>
-              have hmod : (2 * j.1 + 1) % 2 ≠ 0 := by omega
               have hdiv : (2 * j.1 + 1) / 2 = j.1 := by omega
-              simp [hmod, hdiv]
+              simp [hdiv]
           right_inv := fun t => by
             by_cases h : t.1 % 2 = 0
             · simp only [h, ↓reduceDIte, Sum.elim_inl]

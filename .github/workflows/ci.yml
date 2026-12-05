@@ -25,13 +25,15 @@ jobs:
         working-directory: lean
         run: |
           python3 -c '
-          lines = [l.strip() for l in open("axioms.log") if "depends on axioms:" in l]
-          assert len(lines) == 33, f"Expected 33 audited theorems, got {len(lines)}"
+          import re
+          txt = open("axioms.log").read()
+          matches = re.findall(r"depends on axioms:\s*\[([^\]]+)\]", txt)
+          assert len(matches) == 36, f"Expected 36 audited theorems, got {len(matches)}"
           allowed = {"propext", "Classical.choice", "Quot.sound"}
-          for l in lines:
-              axioms = {a.strip() for a in l.split("[")[1].split("]")[0].split(",") if a.strip()}
-              assert axioms <= allowed, f"Disallowed axiom in: {l}"
-          print(f"All {len(lines)} theorems use only standard axioms: {sorted(allowed)}")
+          for m in matches:
+              axioms = {a.strip() for a in m.split(",") if a.strip()}
+              assert axioms <= allowed, f"Disallowed axiom in: {m}"
+          print(f"All {len(matches)} theorems use only standard axioms: {sorted(allowed)}")
           '
       - name: Audit forbidden keywords
         working-directory: lean

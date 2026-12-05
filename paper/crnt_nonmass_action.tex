@@ -57,7 +57,7 @@ functions $x^h/(K^h+x^h)$ with $h \in \R_{>0}$, or multi-channel rational
 Michaelis--Menten dynamics. We establish sharp multistability thresholds,
 certified high-multiplicity witnesses (including 4D tetrastability and
 non-integer quadrastability), and certified nondegenerate saddle-node (fold)
-bifurcations across all three non-mass-action kinetic families, with all $33$
+bifurcations across all three non-mass-action kinetic families, with all $36$
 exported theorems machine-checked in Lean~4.36.0 (Mathlib~\texttt{v4.36.0})
 directly on \texttt{Real.exp}, \texttt{Real.rpow}, and Mathlib's Fr\'echet
 derivative \texttt{fderiv} using only the three standard axioms
@@ -77,11 +77,16 @@ $3$ unstable, and $6$ nondegenerate 4D saddle-node folds) for
 $A \to B \to C \to D$;
 (2) for the two-gene mutual-inhibition self-activation (MISA) Hill network
 with arbitrary real exponents $h_i \in \R_{>0}$, we prove the complete sharp
-if-and-only-if dichotomy at $h = 1$: universal monostability for all $8$
-positive asymmetric parameters whenever $h_1,h_2,h_3,h_4 \in (0,1]$, versus
-multistationarity (at least $3$ positive steady states) of the full 2D MISA
-ODE for \emph{every} real $h > 1$ via a universal cusp-to-positivity window
-$a_{\mathrm{fold}}(h) < a_0(h)$, together with certified quadrastability
+if-and-only-if \emph{multistability} dichotomy at $h = 1$: universal
+uniqueness (at most one positive steady state) for all $8$ positive
+asymmetric parameters whenever $h_1,h_2,h_3,h_4 \in (0,1]$, versus true
+exponential multistability (at least $3$ positive steady states on the
+diagonal, comprising $2$ exponentially stable nodes and $1$ unstable node
+certified directly on Mathlib's \texttt{fderivMatrix}) of the symmetric
+common-exponent 2D MISA ODE for \emph{every} real $h > 1$ via a universal
+cusp-to-positivity window $a_{\mathrm{fold}}(h) < a_0(h)$ (leaving the
+mixed-exponent regime where some $h_i \le 1$ and others $h_j > 1$ open),
+together with certified quadrastability
 (at least $9$ steady states: $4$ stable nodes, $4$ saddles, $1$ unstable
 node) and $2$ nondegenerate 2D symmetric saddle-node folds at the non-integer
 exponent $h = 3/2$ via $2$D $\ell_\infty$-Krawczyk contraction (plus a
@@ -166,12 +171,15 @@ certified here:
     cooperativity $h \ge 2$ was studied numerically and via nullcline
     geometry by Huang et al.~\cite{Huang2007} and
     Guantes--Poyatos~\cite{GuantesPoyatos2008}. Our contribution is the
-    sharp \emph{all-real-exponent} if-and-only-if dichotomy at $h = 1$
-    (monostability for all $8$ asymmetric parameters and all
-    $h_i \in (0, 1]$, versus multistationarity of the 2D ODE for every real
-    $h > 1$), together with certified non-integer ($h = 3/2$)
-    quadrastability and nondegenerate 2D folds directly on
-    \texttt{Real.rpow}.
+    sharp \emph{all-real-exponent} if-and-only-if \emph{multistability}
+    dichotomy at $h = 1$ (uniqueness for all $8$ asymmetric parameters and
+    all $h_i \in (0, 1]$, versus true exponential multistability --- $2$
+    exponentially stable nodes and $1$ unstable node certified on
+    \texttt{fderivMatrix} --- in the common-exponent symmetric 2D ODE for
+    every real $h > 1$; the mixed-exponent case where some $h_i \le 1$ and
+    others $h_j > 1$ is not treated here), together with certified
+    non-integer ($h = 3/2$) quadrastability and nondegenerate 2D folds
+    directly on \texttt{Real.rpow}.
   \item \emph{Pure Michaelis--Menten ($h = 1$) networks:} we prove the
     exact universal maximum $\mu_{\mathrm{MM}}(m) = 2\lfloor m/2 \rfloor + 1$
     for all $m \in \N$ completely inside Lean~4 (the general polynomial
@@ -192,7 +200,7 @@ certified here:
 
 \begin{table}[ht]
 \centering
-\caption{Summary of main results and $33$ audited Lean~4.36.0 theorems across
+\caption{Summary of main results and $36$ audited Lean~4.36.0 theorems across
 all three non-mass-action kinetic families. All folds certify equilibrium,
 simple zero eigenvalue, quadratic nondegeneracy, and parameter transversality.}
 \label{tab:overview}
@@ -481,17 +489,34 @@ supporting nine-equilibrium quadrastability.
     all $x > 0$ and admits $3$ distinct positive solutions
     $0 < r_1 < r_2 < r_3$ of $\psi_h(a, x) = c$ at the inflection value
     $c = \psi_h\bigl(a, ((h-1)/(h+1))^{1/h}\bigr) > 0$.
-  \item (\lean{misa_multistationary_all_h_gt_1}) For every real $h > 1$,
+  \item (\lean{misa_multistable_all_h_gt_1}) For every real $h > 1$,
     there exist strictly positive parameters $(a, b, K) \in \R_{>0}^3$ such
     that the full 2D symmetric Hill MISA ODE~\eqref{eq:misa_asym} admits
     at least $3$ pairwise-distinct strictly positive steady states
-    $(s_1, s_1), (s_2, s_2), (s_3, s_3)$ with $0 < s_1 < s_2 < s_3$.
-  \item (\lean{misa_sharp_dichotomy_h_eq_1}) Combining Theorem~\ref{thm:misa_le1}
-    with~(2), for every real $h > 0$, the symmetric 2D Hill MISA ODE admits
-    multiple distinct positive steady states for some
+    $(s_1, s_1), (s_2, s_2), (s_3, s_3)$ with $0 < s_1 < s_2 < s_3$, where
+    $(s_1, s_1)$ and $(s_3, s_3)$ are both \emph{exponentially stable}
+    (\lean{IsExpStable} on Mathlib's \lean{fderivMatrix}, certified via
+    \lean{fderivMatrix_misa_eq} and \lean{routh_hurwitz_stable_2x2}) and
+    $(s_2, s_2)$ is \emph{unstable} (\lean{IsUnstable} via
+    \lean{unstable_2x2_of_tr_pos_det_pos}).
+  \item (\lean{misa_sharp_multistability_dichotomy_h_eq_1} and
+    \lean{misa_sharp_dichotomy_h_eq_1}) Combining Theorem~\ref{thm:misa_le1}
+    with~(2), for every real $h > 0$, the common-exponent symmetric 2D Hill
+    MISA ODE admits two distinct exponentially stable positive steady states
+    (equivalently, multiple distinct positive steady states) for some
     $(a, b, K) \in \R_{>0}^3$ if and only if $h > 1$.
 \end{enumerate}
 \end{theorem}
+
+\begin{remark}[Scope of the $h = 1$ equivalence]
+The uniqueness direction ($h_i \le 1$, Theorem~\ref{thm:misa_le1}) holds
+throughout the full $8$-parameter, $4$-exponent asymmetric
+family~\eqref{eq:misa_asym}, whereas the constructive multistability
+direction ($h > 1$, Theorem~\ref{thm:misa_gt1}(2)) is proved within the
+common-exponent symmetric subfamily ($h_1 = h_2 = h_3 = h_4 = h$). The
+mixed-exponent regime in which some $h_i \le 1$ and others $h_j > 1$ is
+outside the scope of Theorem~\ref{thm:misa_gt1}.
+\end{remark}
 
 \begin{proof}[Proof sketch]
 (1) The ratio $a_0(h)/a_{\mathrm{fold}}(h) = (h+1)^{1+1/h}/4$ exceeds $1$
@@ -500,18 +525,37 @@ $h = 1$ and has derivative $q'(h) = \ln(e(h+1)/4) > 0$ on $(1, \infty)$.
 Weighted AM--GM (Young's inequality) with weights $(1/h, 1-1/h)$ yields
 $x^{h-1}/(1+x^h) \le 1/a_0(h)$, proving $\psi_h(a, x) > 0$ for
 $a < a_0(h)$. At $x_0 = ((h-1)/(h+1))^{1/h}$, direct evaluation gives
-$\psi_h'(a, x_0) = 1 - a/a_{\mathrm{fold}}(h) < 0$, yielding four ordered
-positive points $x_{\mathrm{lo}} < x_- < x_+ < x_{\mathrm{hi}}$ where
-$\psi_h(a, \cdot)$ strictly alternates $< c$, $> c$, $< c$, $> c$.
+$\psi_h'(a, x_0) = 1 - a/a_{\mathrm{fold}}(h) < 0$.
 
-(2)--(3) Fix $a = \tfrac{1}{2}(a_{\mathrm{fold}}(h) + a_0(h))$, let
-$m := \max(\psi_h(a, x_{\mathrm{lo}}), \psi_h(a, x_+)) \in (0, c)$, and
-choose $K := (m/(c-m) + 1)^{1/h} x_+ > 0$ and $b := c K^h > 0$. On the
-symmetric diagonal $x = y$, $H(x) := b/(K^h + x^h) - \psi_h(a, x)$ satisfies
-$b/(K^h + x_+^h) = c^2/(2c - m) > m$ (since $(c-m)^2 > 0$), so
-$H(x_{\mathrm{lo}}) > 0 > H(x_-) < 0 < H(x_+) > 0 > H(x_{\mathrm{hi}})$.
-Three applications of the intermediate value theorem yield $0 < s_1 < s_2 < s_3$
-with $H(s_i) = 0$.
+(2)--(3) Fix $a = \tfrac{1}{2}(a_{\mathrm{fold}}(h) + a_0(h))$ and let
+$\phi_h(x) := h x^{h-1}/(1 + x^h)^2$, so $\psi_h'(a, x) = 1 - a\phi_h(x)$.
+Direct differentiation yields
+$\phi_h'(x) = h x^{h-2}\bigl((h - 1) - (h + 1) x^h\bigr)/(1 + x^h)^3$,
+so $\phi_h$ is strictly increasing on $(0, x_0]$ and strictly decreasing on
+$[x_0, \infty)$ with $\phi_h(x) \to 0$ as $x \to 0^+$ or $x \to \infty$.
+Since $1 - a\phi_h(x_0) < 0$, the derivative $\psi_h'(a, \cdot)$ vanishes at
+unique critical points $0 < x_{\min} < x_0 < x_{\max}$, with
+$\psi_h(a, x_{\min}) > c > \psi_h(a, x_{\max})$. By continuity and
+monotonicity of $\phi_h$, we obtain three disjoint compact brackets
+$[x_{\mathrm{lo}}, x_1^+] \subset (0, x_{\min})$,
+$[x_2^-, x_2^+] \subset (x_{\min}, x_{\max})$ straddling $x_0$, and
+$[x_3^-, x_{\mathrm{hi}}] \subset (x_{\max}, \infty)$ across which
+$\psi_h(a, \cdot)$ crosses $c$ with uniform slope margin $\delta > 0$:
+$\psi_h'(a, x) \ge \delta$ on $[x_{\mathrm{lo}}, x_1^+] \cup [x_3^-, x_{\mathrm{hi}}]$
+and $\psi_h'(a, x) \le -\delta$ on $[x_2^-, x_2^+]$. Setting
+$m := \max(\psi_h(a, x_{\mathrm{lo}}), \psi_h(a, x_2^+), \psi_h(a, x_3^-)) < c$,
+$b := c K^h$, and choosing $K^h \ge \max\bigl((\max(0, m)/(c-m) + 1) (x_3^-)^h,\; c h x_{\mathrm{hi}}^{h-1}/\delta + 1\bigr)$
+ensures that $H(x) := b/(K^h + x^h) - \psi_h(a, x)$ has roots
+$s_1 \in [x_{\mathrm{lo}}, x_1^+]$, $s_2 \in [x_2^-, x_2^+]$, and
+$s_3 \in [x_3^-, x_{\mathrm{hi}}]$ by the intermediate value theorem, while
+the off-diagonal Jacobian coupling satisfies
+$0 < \beta(s) := b h s^{h-1}/(K^h + s^h)^2 < c h x_{\mathrm{hi}}^{h-1}/K^h < \delta$
+on $(0, x_{\mathrm{hi}}]$. By \lean{fderivMatrix_misa_eq}, the Fr\'echet
+Jacobian at $(s, s)$ has $\operatorname{tr}(J) = -2\psi_h'(a, s)$ and
+$\det(J) = (\psi_h'(a, s) - \beta(s))(\psi_h'(a, s) + \beta(s))$. Thus
+$\operatorname{tr}(J) < 0 < \det(J)$ at $s_1, s_3$ (exponential stability
+via \lean{routh_hurwitz_stable_2x2}) and $\operatorname{tr}(J) > 0, \det(J) > 0$
+at $s_2$ (instability via \lean{unstable_2x2_of_tr_pos_det_pos}).
 \end{proof}
 
 \begin{theorem}[Certified non-integer quadrastability and nondegenerate 2D folds at $h = 3/2$]
@@ -691,7 +735,7 @@ signs unchanged because $x + s > 0$ on $(0, \infty)$. Combining even $m = 2k$
 The Lean~4.36.0 codebase (\lean{lean/CRNTNonMass/}) comprises four
 modules (\lean{Interval.lean}, \lean{Arrhenius.lean}, \lean{HillMISA.lean},
 and \lean{MichaelisMenten.lean}) together with an axiom audit file
-(\lean{CheckAxioms.lean}) checking all $33$ exported theorems.
+(\lean{CheckAxioms.lean}) checking all $36$ exported theorems.
 Continuous integration on GitHub Actions verifies:
 \begin{enumerate}
   \item \lean{lake build} and \lean{lake env lean CheckAxioms.lean}

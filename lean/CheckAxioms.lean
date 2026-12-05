@@ -26,6 +26,9 @@ import CRNTNonMass
 #print axioms CRNTNonMass.HillMISA.misa_cusp_window_all_h_gt_1
 #print axioms CRNTNonMass.HillMISA.misa_multistationary_all_h_gt_1
 #print axioms CRNTNonMass.HillMISA.misa_sharp_dichotomy_h_eq_1
+#print axioms CRNTNonMass.HillMISA.fderivMatrix_misa_eq
+#print axioms CRNTNonMass.HillMISA.misa_multistable_all_h_gt_1
+#print axioms CRNTNonMass.HillMISA.misa_sharp_multistability_dichotomy_h_eq_1
 #print axioms CRNTNonMass.HillMISA.fderivMatrix_misa32_eq
 #print axioms CRNTNonMass.HillMISA.misa_h32_quadrastable_9
 #print axioms CRNTNonMass.HillMISA.misa_h32_certified_folds

@@ -1007,7 +1007,9 @@ private lemma mm4_fold_of_check {L R a b : ℚ} {inc : Bool}
     have hfrac_le : -((x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)) /
         ((1 + x) * (2 + x) * (3 + x) * (4 + x)) ≤ 288 / 120 := by
       rw [div_le_div_iff₀ (by linarith) (by norm_num)]
-      nlinarith [hden_ge, hnum_bound]
+      calc -((x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)) * 120
+          ≤ 288 * 120 := by linarith [hnum_bound]
+        _ ≤ 288 * ((1 + x) * (2 + x) * (3 + x) * (4 + x)) := by linarith [hden_ge]
     linarith
   exact ⟨x, v, by linarith, by linarith, hv_pos, hv_eq, hv_deriv, hd2_ne,
     (hasDerivAt_mm4RHS_param x v).deriv⟩

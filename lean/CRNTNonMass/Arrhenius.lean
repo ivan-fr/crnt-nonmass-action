@@ -991,8 +991,8 @@ private lemma hasDerivAt_arrh3DdF {T : ℝ} (hT : T ≠ 0) :
   have hdu1 := hasDerivAt_arrhDU 20 22000 (by norm_num) hT
   have hdu2 := hasDerivAt_arrhDU 60 163000 (by norm_num) hT
   have hd := ((hdu1.mul ((hu2.const_mul 4).const_add 2)).add ((hu1.const_mul 4).mul hdu2)).const_sub 1
-  exact (hd.congr_deriv (by simp only [Pi.add_apply, Pi.mul_apply]; unfold arrh3Dd2F; ring)).congr_of_eventuallyEq
-    (Filter.Eventually.of_forall fun t => by simp only [Pi.add_apply, Pi.mul_apply, arrh3DdF]; ring)
+  exact (hd.congr_deriv (by unfold arrh3Dd2F; ring)).congr_of_eventuallyEq
+    (Filter.Eventually.of_forall fun t => by simp only [Pi.add_apply, Pi.mul_apply, arrh3DdF])
 
 def arrh3Dd2FIv (T : QIv) : QIv :=
   let u1 := arrhUIv 20 22000 T; let u2 := arrhUIv 60 163000 T
@@ -1714,8 +1714,8 @@ private lemma hasDerivAt_arrh4DdF {T : ℝ} (hT : T ≠ 0) :
   have hh1 := (hu2.mul hh2).const_add 2
   have hd := (((hdu1.mul hh1).add ((hu1.mul hdu2).mul hh2)).add
     (((hu1.const_mul 6).mul hu2).mul hdu3)).const_sub 1
-  exact (hd.congr_deriv (by simp only [Pi.add_apply, Pi.mul_apply]; unfold arrh4Dd2F; ring)).congr_of_eventuallyEq
-    (Filter.Eventually.of_forall fun t => by simp only [Pi.add_apply, Pi.mul_apply, arrh4DdF]; ring)
+  exact (hd.congr_deriv (by simp only [Pi.mul_apply]; unfold arrh4Dd2F; ring)).congr_of_eventuallyEq
+    (Filter.Eventually.of_forall fun t => by simp only [Pi.add_apply, Pi.mul_apply, arrh4DdF])
 
 def arrh4Dd2FIv (T : QIv) : QIv :=
   let u1 := arrhUIv 20 22000 T; let u2 := arrhUIv 60 163000 T; let u3 := arrhUIv 140 1200000 T
@@ -2058,7 +2058,7 @@ private lemma mem_arrh4Dd2F_iv {I : QIv} {t : ℝ} (hI : I.mem t) (hIpos : 0 < I
     (QIv.mem_add (QIv.mem_add (QIv.mem_mul (QIv.mem_mul hu1 hd2u2) hh2)
       (QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_const 12) hu1) hdu2) hdu3))
       (QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_const 6) hu1) hu2) hd2u3)))
-  simpa [arrh4Dd2FIv, arrh4Dd2F] using h
+  exact (congrArg (arrh4Dd2FIv I).mem (by unfold arrh4Dd2F; norm_num; ring)).mp h
 
 private lemma mem_arrh4DC3_iv {I : QIv} {T : ℝ} (hTmem : I.mem T) (hIpos : 0 < I.lo)
     (hI2 : 0 < (QIv.mul I I).lo)

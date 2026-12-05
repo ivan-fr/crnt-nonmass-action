@@ -52,43 +52,50 @@ tetrastability, quadrastability, fold bifurcation, cusp bifurcation, Lean 4.}
 \begin{abstract}
 Standard polynomial and algebraic-geometric methods in chemical reaction
 network theory (CRNT) target mass-action kinetics and do not directly apply
-to transcendental Arrhenius rates $e^{-\gamma/T}$, irrational-exponent Hill
+to transcendental Arrhenius rates $e^{-\gamma/T}$, real-exponent Hill
 functions $x^h/(K^h+x^h)$ with $h \in \R_{>0}$, or multi-channel rational
 Michaelis--Menten dynamics. We establish sharp multistability thresholds,
-certified high-multiplicity witnesses (including tetrastability and
-non-integer quadrastability), and exact singular-Jacobian fold bifurcations
-across all three non-mass-action kinetic families, with every main theorem
-machine-checked in Lean~4.36.0 (Mathlib~\texttt{v4.36.0}) directly on
-\texttt{Real.exp}, \texttt{Real.rpow}, and Mathlib's Fr\'echet derivative
-\texttt{fderiv} using only the three standard axioms
+certified high-multiplicity witnesses (including 4D tetrastability and
+non-integer quadrastability), and certified nondegenerate saddle-node (fold)
+bifurcations across all three non-mass-action kinetic families, with all $31$
+exported theorems machine-checked in Lean~4.36.0 (Mathlib~\texttt{v4.36.0})
+directly on \texttt{Real.exp}, \texttt{Real.rpow}, and Mathlib's Fr\'echet
+derivative \texttt{fderiv} using only the three standard axioms
 \texttt{[propext, Classical.choice, Quot.sound]}.
 
-Specifically: (1) for exact Arrhenius non-isothermal CSTRs, we prove the
-sharp bound of at most~$3$ positive steady states for a single reaction
-$A \to B$, the exact closed-form cusp criterion
+Specifically: (1) for exact Arrhenius non-isothermal CSTRs, we formally
+certify the sharp upper bound of at most~$3$ positive steady states for a
+single reaction $A \to B$, the exact closed-form cusp criterion
 $T_c \ge \gamma/4$ or $B \le 4T_c^2/(\gamma-4T_c)$, an explicit cusp
-organizing center with $G = G' = G'' = 0$ and $G''' = 81/8$, certified
-3D tristability ($5$ steady states, $4$ exact 3D folds) for
-$A \to B \to C$, and certified 4D tetrastability ($7$ steady states:
-$4$ exponentially stable via $4\times 4$ Routh--Hurwitz plus $3$ unstable,
-and $6$ exact 4D folds) for $A \to B \to C \to D$;
+organizing center with $G = G' = G'' = 0$ and $G''' = 81/8$, exact
+1D bistability (exactly $3$ steady states, $2$ nondegenerate folds),
+certified 3D tristability (at least $5$ steady states: $3$ stable via
+$3\times 3$ Routh--Hurwitz plus $2$ unstable, and $4$ nondegenerate 3D
+saddle-node folds) for $A \to B \to C$, and certified 4D tetrastability
+(at least $7$ steady states: $4$ stable via $4\times 4$ Routh--Hurwitz plus
+$3$ unstable, and $6$ nondegenerate 4D saddle-node folds) for
+$A \to B \to C \to D$;
 (2) for the two-gene mutual-inhibition self-activation (MISA) Hill network
-with arbitrary real exponents $h_i \in \R_{>0}$, we prove a sharp dichotomy
-at $h = 1$: universal monostability for all $8$ positive asymmetric
-parameters whenever $h_1,h_2,h_3,h_4 \in (0,1]$, an exact non-empty
-cusp-to-positivity window $a_{\mathrm{fold}}(h) < a_0(h)$ for every real
-$h > 1$, and certified $9$-equilibrium quadrastability ($4$ stable nodes,
-$4$ saddles, $1$ unstable node) together with exact 2D fold bifurcations at
-the non-integer exponent $h = 3/2$ via $2$D $\ell_\infty$-Krawczyk
-contraction (plus a 250-digit witness at $h = 5/4$);
+with arbitrary real exponents $h_i \in \R_{>0}$, we prove the complete sharp
+if-and-only-if dichotomy at $h = 1$: universal monostability for all $8$
+positive asymmetric parameters whenever $h_1,h_2,h_3,h_4 \in (0,1]$, versus
+multistationarity (at least $3$ positive steady states) of the full 2D MISA
+ODE for \emph{every} real $h > 1$ via a universal cusp-to-positivity window
+$a_{\mathrm{fold}}(h) < a_0(h)$, together with certified quadrastability
+(at least $9$ steady states: $4$ stable nodes, $4$ saddles, $1$ unstable
+node) and $2$ nondegenerate 2D symmetric saddle-node folds at the non-integer
+exponent $h = 3/2$ via $2$D $\ell_\infty$-Krawczyk contraction (plus a
+250-digit witness at $h = 5/4$);
 (3) for one-species pure Michaelis--Menten networks ($h = 1$, zero
-cooperativity) with $m$ channels, we prove the sharp parity obstructions
-($m \le 1 \Rightarrow \le 1$, $m \le 3 \Rightarrow \le 3$), a general
-constructive partial-fraction theorem realizing $2k+1$ positive steady
-states with alternating stability for every $k \ge 1$ using $m = 2k$
-channels, and minimal exact integer witnesses for tristability ($m = 4$,
-steady states $\{1,2,3,4,5\}$, $4$ exact folds) and tetrastability
-($m = 6$, steady states $\{1,\dots,7\}$).
+cooperativity) with $m$ channels, we prove the exact universal maximum
+$2\lfloor m/2 \rfloor + 1$ for \emph{every} $m \in \N$ --- combining a
+general polynomial parity upper bound (formally certifying minimality of
+$m = 4$ for tristability and $m = 6$ for tetrastability) with a general
+constructive partial-fraction theorem realizing exactly $2k+1$ positive
+steady states with alternating stability for every $k \ge 1$ using $m = 2k$
+channels --- together with minimal integer witnesses for $m = 4$ (exactly
+$5$ steady states $\{1,\dots,5\}$ and $4$ nondegenerate folds) and $m = 6$
+(exactly $7$ steady states $\{1,\dots,7\}$).
 \end{abstract}
 
 \maketitle
@@ -118,30 +125,77 @@ kinetic laws lie outside polynomial mass-action dynamics:
 \end{enumerate}
 
 The purpose of this paper is to establish sharp impossibility bounds,
-constructive high-multiplicity witnesses (up to tetrastability and
-non-integer quadrastability), and exact singular-Jacobian fold
+constructive high-multiplicity witnesses (up to 4D tetrastability and
+non-integer quadrastability), and certified nondegenerate saddle-node (fold)
 bifurcations~\cite{MooreSpence1980} across all three families, while
 backing every theorem with a self-contained Lean~4.36.0 formalization
 directly on Mathlib's real transcendental functions (\texttt{Real.exp},
 \texttt{Real.rpow}) and Fr\'echet derivatives (\texttt{fderiv}), alongside
 an independent 250-digit \texttt{mpmath} verification script.
 
+\subsection*{Relation to prior work and scope of formalization}
+Several underlying phenomena in Pillars~1 and~2 are classical in the
+chemical engineering and systems biology literature, and it is important to
+delineate clearly what is already known versus what is new or formally
+certified here:
+\begin{itemize}
+  \item \emph{Arrhenius CSTRs:} the single-reaction multiplicity bound
+    ($\le 3$) and cusp monostability criterion go back to
+    Bilous--Amundson~\cite{BilousAmundson1955} and
+    Uppal--Ray--Poore~\cite{UppalRayPoore1974}; for two consecutive
+    reactions $A \to B \to C$, Balakotaiah and
+    Luss~\cite{BalakotaiahLuss1982,BalakotaiahLuss1982b} applied singularity
+    theory to establish exact multiplicity criteria and up to five steady
+    states. Here we give the first machine-checked Lean~4 proofs directly on
+    \texttt{Real.exp} and \texttt{fderiv} for the 1D, 3D, and 4D consecutive
+    models, including certified 4D tetrastability ($A \to B \to C \to D$,
+    at least $7$ steady states with $4\times 4$ Routh--Hurwitz stability)
+    and all $12$ nondegenerate saddle-node folds (simple zero eigenvalue,
+    nonvanishing quadratic curvature, and parameter transversality).
+  \item \emph{Hill MISA networks:} multistability (tristability and
+    quadrastability) of the two-gene MISA switch for integer Hill
+    cooperativity $h \ge 2$ was studied numerically and via nullcline
+    geometry by Huang et al.~\cite{Huang2007} and
+    Guantes--Poyatos~\cite{GuantesPoyatos2008}. Our contribution is the
+    sharp \emph{all-real-exponent} if-and-only-if dichotomy at $h = 1$
+    (monostability for all $8$ asymmetric parameters and all
+    $h_i \in (0, 1]$, versus multistationarity of the 2D ODE for every real
+    $h > 1$), together with certified non-integer ($h = 3/2$)
+    quadrastability and nondegenerate 2D folds directly on
+    \texttt{Real.rpow}.
+  \item \emph{Pure Michaelis--Menten ($h = 1$) networks:} we prove the
+    exact universal maximum $\mu_{\mathrm{MM}}(m) = 2\lfloor m/2 \rfloor + 1$
+    for all $m \in \N$ (both the general polynomial parity obstruction and
+    the constructive partial-fraction realization), formally certifying
+    minimality of $m = 4$ for tristability and $m = 6$ for tetrastability.
+  \item \emph{Exact versus lower-bound counts:} in Lean~4, the steady-state
+    counts are proved \emph{exact} (no other positive equilibria exist) for
+    1D Arrhenius ($= 3$) and for every Michaelis--Menten construction
+    ($= 2k+1$, including $= 5$ at $m = 4$ and $= 7$ at $m = 6$). For 3D
+    Arrhenius ($\ge 5$), 4D Arrhenius ($\ge 7$), and 2D Hill MISA at
+    $h = 3/2$ ($\ge 9$), Lean~4 formally certifies the listed equilibria as
+    pairwise-distinct lower bounds with verified stability classes, while
+    global root counts are additionally checked numerically in
+    \texttt{verify\_250dps.py}.
+\end{itemize}
+
 \begin{table}[ht]
 \centering
-\caption{Summary of main results and audited Lean~4.36.0 theorems across all
-three non-mass-action kinetic families.}
+\caption{Summary of main results and $31$ audited Lean~4.36.0 theorems across
+all three non-mass-action kinetic families. All folds certify equilibrium,
+simple zero eigenvalue, quadratic nondegeneracy, and parameter transversality.}
 \label{tab:overview}
-\footnotesize
-\setlength{\tabcolsep}{2.5pt}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}llll@{}}
 \toprule
-Kinetic family & Sharp obstruction / bound & Certified multiplicity & Exact bifurcations \\
+Kinetic family & Sharp obstruction / bound & Certified multiplicity & Nondegenerate bifurcations \\
 \midrule
-Arrhenius 1D ($A \to B$) & $\le 3$ roots; cusp threshold & $3$ ($2$S, $1$U) & Cusp ($G''' = 81/8$), $2$ folds \\
-Arrhenius 3D ($A \to B \to C$) & Schur det identity & $5$ ($3$S, $2$U; 3D RH) & $4$ exact 3D folds \\
-Arrhenius 4D ($A \to B \to C \to D$) & Schur det identity & $7$ ($4$S, $3$U; 4D RH) & $6$ exact 4D folds \\
-Hill MISA ($h \in \R_{>0}$) & $h_i \le 1 \Rightarrow \le 1$ root & $9$ at $h = 3/2$ ($4$S, $5$U) & $a_{\mathrm{fold}} < a_0$; $2$ 2D folds \\
-Michaelis--Menten ($h = 1$) & $m \le 1 \Rightarrow 1$, $m \le 3 \Rightarrow 3$ & $2k+1$ $\forall k$; $m=4,6$ & $4$ exact folds ($m = 4$) \\
+Arrhenius 1D ($A \to B$) & $\le 3$ roots; cusp threshold & $= 3$ ($2$S, $1$U) & Cusp ($G''' = 81/8$), $2$ folds \\
+Arrhenius 3D ($A \to B \to C$) & Schur det identity & $\ge 5$ ($3$S, $2$U; 3D RH) & $4$ nondeg.\ 3D folds \\
+Arrhenius 4D ($A \to B \to C \to D$) & Schur det identity & $\ge 7$ ($4$S, $3$U; 4D RH) & $6$ nondeg.\ 4D folds \\
+Hill MISA ($h \in \R_{>0}$) & Multistab.\ $\iff h > 1$ & $\ge 9$ at $h = 3/2$ ($4$S, $5$U) & $a_{\mathrm{fold}} < a_0$; $2$ 2D folds \\
+Michaelis--Menten ($h = 1$) & $\le 2\lfloor m/2 \rfloor + 1$ $\forall m \in \N$ & $= 2k+1$ $\forall k$; $m=4,6$ & $4$ nondeg.\ folds ($m = 4$) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -262,17 +316,20 @@ $G = G' = G'' = 0$ and $G'''(4/3) = 81/8$.
 
     The theorem
     \lean{arrhenius_1rxn_bistable_3_and_folds} certifies at
-    $(T_c, B, \gamma, \Da) = (1, 2, 10, 150)$ exactly $3$ positive steady
-    states ($T_1 \approx 1.0158$ stable, $T_2 \approx 1.9798$ unstable,
-    $T_3 \approx 2.3948$ stable) together with $2$ exact fold bifurcations
-    in $T_c$ at $(T^*, T_c^*) \approx (1.4133, 1.1882)$ and
-    $(2.1846, 0.9714)$.
+    $(T_c, B, \gamma, \Da) = (1, 2, 10, 150)$ \emph{exactly} $3$ positive
+    steady states ($T_1 \approx 1.0158$ stable, $T_2 \approx 1.9798$
+    unstable, $T_3 \approx 2.3948$ stable; no other positive solutions exist
+    by Theorem~\ref{thm:arrh1}(1)) together with $2$ certified nondegenerate
+    1D saddle-node folds in $T_c$ at $(T^*, T_c^*) \approx (1.4133, 1.1882)$
+    and $(2.1846, 0.9714)$ satisfying $f = 0$, $f_T = 0$, $f_{TT} \neq 0$,
+    and $f_{T_c} = 1 \neq 0$.
 
 \subsection{Consecutive 3D and 4D Arrhenius CSTRs: tristability and tetrastability}
 
 For $n \in \{2, 3\}$ consecutive irreversible Arrhenius reactions
 $A_1 \to A_2 \to \dots \to A_{n+1}$ in a non-isothermal
-CSTR~\cite{BalakotaiahLuss1982}, the full $(n+1)$-dimensional ODE system
+CSTR~\cite{BalakotaiahLuss1982,BalakotaiahLuss1982b}, the full
+$(n+1)$-dimensional ODE system
 for $(x_1, \dots, x_n, T) \in \R_{>0}^{n+1}$ is
 \begin{align}
   \dot x_1 &= 1 - x_1 - a_1(T) x_1, \nonumber \\
@@ -297,35 +354,41 @@ In particular, $\det(J) = 0$ if and only if $F_n'(T) = 0$, and $F_n'(T) < 0$
 immediately implies a strictly positive real eigenvalue of $J$.
 \end{lemma}
 
-\begin{theorem}[Certified 3D tristability and 4D tetrastability with exact folds]
+\begin{theorem}[Certified 3D tristability, 4D tetrastability, and nondegenerate folds]
 \label{thm:arrh_nd}
 \leavevmode
 \begin{enumerate}
   \item (\lean{arrhenius_2rxn_tristable_5_and_folds}) For $n = 2$
     with $(T_c, B_1, B_2, \gamma_1, \gamma_2, \Da_1, \Da_2) =
     (1, 2, 4, 20, 60, 22000, 163000)$, the 3D ODE~\eqref{eq:arrh_nd}
-    admits $5$ strictly positive steady states ($3$ exponentially stable
-    via $3\times 3$ Routh--Hurwitz on \texttt{fderivMatrix}, $2$ unstable)
-    and $4$ distinct exact 3D fold bifurcations $(X_j^*, T_{c,j}^*)$ with
-    $T_{c,j}^* > 0$ and $\det(\mathrm{fderivMatrix}) = 0$.
+    admits at least $5$ pairwise-distinct strictly positive steady states
+    ($3$ exponentially stable via $3\times 3$ Routh--Hurwitz on
+    \texttt{fderivMatrix}, $2$ unstable) and $4$ distinct nondegenerate 3D
+    saddle-node folds $(X_j^*, T_{c,j}^*)$ with $T_{c,j}^* > 0$: at each
+    fold, $f(X_j^*, T_{c,j}^*) = 0$, $\det(J) = 0$ with strictly positive
+    linear characteristic coefficient $c_2(J) > 0$ (simple zero eigenvalue),
+    $F_2''(T_j^*) \neq 0$ (quadratic nondegeneracy), and
+    $\partial_{T_c} F_2 = -1 \neq 0$ (parameter transversality).
   \item (\lean{arrhenius_3rxn_tetrastable_7_and_folds}) For $n = 3$
     with $T_c = 1$, $(B_1, B_2, B_3) = (2, 4, 6)$,
     $(\gamma_1, \gamma_2, \gamma_3) = (20, 60, 140)$, and
     $(\Da_1, \Da_2, \Da_3) = (22000, 163000, 1200000)$, the 4D
-    ODE~\eqref{eq:arrh_nd} admits $7$ strictly positive steady states
-    ($4$ exponentially stable via $4\times 4$ Routh--Hurwitz on
-    \lean{fderivMatrix}, $3$ unstable) --- certified tetrastability ---
-    together with $6$ distinct exact 4D fold bifurcations
-    $(X_j^*, T_{c,j}^*)$ with $T_{c,j}^* > 0$ and
-    $\det(\mathrm{fderivMatrix}) = 0$.
+    ODE~\eqref{eq:arrh_nd} admits at least $7$ pairwise-distinct strictly
+    positive steady states ($4$ exponentially stable via $4\times 4$
+    Routh--Hurwitz on \lean{fderivMatrix}, $3$ unstable) --- certified
+    tetrastability --- together with $6$ distinct nondegenerate 4D
+    saddle-node folds $(X_j^*, T_{c,j}^*)$ with $T_{c,j}^* > 0$,
+    $f(X_j^*, T_{c,j}^*) = 0$, $\det(J) = 0$, $c_3(J) > 0$ (simple zero
+    eigenvalue), $F_3''(T_j^*) \neq 0$ (quadratic nondegeneracy), and
+    $\partial_{T_c} F_3 = -1 \neq 0$ (parameter transversality).
 \end{enumerate}
 \end{theorem}
 
 \begin{table}[ht]
 \centering
 \caption{Certified 4D consecutive Arrhenius CSTR ($A \to B \to C \to D$):
-$7$ steady states ($4$ stable, $3$ unstable) and $6$ exact 4D fold
-bifurcations verified in Lean~4.36.0 and to 250 decimal digits.}
+$7$ steady states ($4$ stable, $3$ unstable) and $6$ nondegenerate 4D
+saddle-node folds verified in Lean~4.36.0 and to 250 decimal digits.}
 \label{tab:arrh4d}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
@@ -334,9 +397,9 @@ bifurcations verified in Lean~4.36.0 and to 250 decimal digits.}
 Eq. & Lean $T$-bracket & $T^*$ (250 dps) & Stability & Fold & Lean $T$-bracket & $(T^*, T_c^*)$ (250 dps) \\
 \midrule
 $E_1$ & $[1, 101/100]$ & $1.0000908516$ & Stable (4D RH) & $F_1$ & $[79/50, 8/5]$ & $(1.583651, 1.449217)$ \\
-$E_2$ & $[2, 201/100]$ & $2.0004008693$ & Unstable & $F_2$ & $[59/25, 119/50]$ & $(2.376845, 0.717219)$ \\
+$E_2$ & $[2, 201/100]$ & $2.0004008693$ & Unstable & $F_2$ & $[4753/2000, 951/400]$ & $(2.376845, 0.717219)$ \\
 $E_3$ & $[291/100, 73/25]$ & $2.9181731375$ & Stable (4D RH) & $F_3$ & $[207/50, 104/25]$ & $(4.140617, 1.847166)$ \\
-$E_4$ & $[5, 501/100]$ & $5.0060027126$ & Unstable & $F_4$ & $[144/25, 289/50]$ & $(5.776186, 0.447853)$ \\
+$E_4$ & $[5, 501/100]$ & $5.0060027126$ & Unstable & $F_4$ & $[231/40, 2889/500]$ & $(5.776186, 0.447853)$ \\
 $E_5$ & $[137/20, 343/50]$ & $6.8549182533$ & Stable (4D RH) & $F_5$ & $[431/50, 216/25]$ & $(8.621656, 2.076944)$ \\
 $E_6$ & $[501/50, 1003/100]$ & $10.0213925288$ & Unstable & $F_6$ & $[56/5, 561/50]$ & $(11.205133, 0.311006)$ \\
 $E_7$ & $[1269/100, 127/10]$ & $12.6988074662$ & Stable (4D RH) & & & \\
@@ -391,39 +454,61 @@ In sharp contrast to Theorem~\ref{thm:misa_le1}, cooperativity $h > 1$ of
 \emph{any} real magnitude opens an explicit bistable self-activation window
 supporting nine-equilibrium quadrastability.
 
-\begin{theorem}[Universal cusp-to-positivity window for every real $h > 1$]
+\begin{theorem}[Universal cusp-to-positivity window and full $h = 1$ dichotomy]
 \label{thm:misa_gt1}
-(\lean{misa_cusp_window_all_h_gt_1}) For every real $h > 1$, define
-\[
-  a_{\mathrm{fold}}(h) := \frac{4h}{(h+1)^{1+1/h}(h-1)^{1-1/h}},
-  \qquad
-  a_0(h) := h (h-1)^{1/h - 1}.
-\]
-Then $0 < a_{\mathrm{fold}}(h) < a_0(h)$. Moreover, for every
-$a \in (a_{\mathrm{fold}}(h), a_0(h))$, the nullcline
-$\psi_h(a, x) := x - a x^h / (1 + x^h)$ satisfies $\psi_h(a, x) > 0$ for
-all $x > 0$ and admits $3$ distinct positive solutions
-$0 < r_1 < r_2 < r_3$ of $\psi_h(a, x) = c$ at the inflection value
-$c = \psi_h\bigl(a, ((h-1)/(h+1))^{1/h}\bigr) > 0$.
+\leavevmode
+\begin{enumerate}
+  \item (\lean{misa_cusp_window_all_h_gt_1}) For every real $h > 1$, define
+    \[
+      a_{\mathrm{fold}}(h) := \frac{4h}{(h+1)^{1+1/h}(h-1)^{1-1/h}},
+      \qquad
+      a_0(h) := h (h-1)^{1/h - 1}.
+    \]
+    Then $0 < a_{\mathrm{fold}}(h) < a_0(h)$. Moreover, for every
+    $a \in (a_{\mathrm{fold}}(h), a_0(h))$, the nullcline
+    $\psi_h(a, x) := x - a x^h / (1 + x^h)$ satisfies $\psi_h(a, x) > 0$ for
+    all $x > 0$ and admits $3$ distinct positive solutions
+    $0 < r_1 < r_2 < r_3$ of $\psi_h(a, x) = c$ at the inflection value
+    $c = \psi_h\bigl(a, ((h-1)/(h+1))^{1/h}\bigr) > 0$.
+  \item (\lean{misa_multistationary_all_h_gt_1}) For every real $h > 1$,
+    there exist strictly positive parameters $(a, b, K) \in \R_{>0}^3$ such
+    that the full 2D symmetric Hill MISA ODE~\eqref{eq:misa_asym} admits
+    at least $3$ pairwise-distinct strictly positive steady states
+    $(s_1, s_1), (s_2, s_2), (s_3, s_3)$ with $0 < s_1 < s_2 < s_3$.
+  \item (\lean{misa_sharp_dichotomy_h_eq_1}) Combining Theorem~\ref{thm:misa_le1}
+    with~(2), for every real $h > 0$, the symmetric 2D Hill MISA ODE admits
+    multiple distinct positive steady states for some
+    $(a, b, K) \in \R_{>0}^3$ if and only if $h > 1$.
+\end{enumerate}
 \end{theorem}
 
 \begin{proof}[Proof sketch]
-The ratio $a_0(h)/a_{\mathrm{fold}}(h) = (h+1)^{1+1/h}/4$ exceeds $1$ for
-all $h > 1$ because $q(h) := (h+1)\ln(h+1) - 2h\ln 2$ vanishes at $h = 1$
-and has derivative $q'(h) = \ln(e(h+1)/4) > 0$ on $(1, \infty)$.
+(1) The ratio $a_0(h)/a_{\mathrm{fold}}(h) = (h+1)^{1+1/h}/4$ exceeds $1$
+for all $h > 1$ because $q(h) := (h+1)\ln(h+1) - 2h\ln 2$ vanishes at
+$h = 1$ and has derivative $q'(h) = \ln(e(h+1)/4) > 0$ on $(1, \infty)$.
 Weighted AM--GM (Young's inequality) with weights $(1/h, 1-1/h)$ yields
 $x^{h-1}/(1+x^h) \le 1/a_0(h)$, proving $\psi_h(a, x) > 0$ for
 $a < a_0(h)$. At $x_0 = ((h-1)/(h+1))^{1/h}$, direct evaluation gives
-$\psi_h'(a, x_0) = 1 - a/a_{\mathrm{fold}}(h) < 0$, and the intermediate
-value theorem yields roots $r_1 < x_0 < r_3$ of $\psi_h(a, x) = c$.
+$\psi_h'(a, x_0) = 1 - a/a_{\mathrm{fold}}(h) < 0$, yielding four ordered
+positive points $x_{\mathrm{lo}} < x_- < x_+ < x_{\mathrm{hi}}$ where
+$\psi_h(a, \cdot)$ strictly alternates $< c$, $> c$, $< c$, $> c$.
+
+(2)--(3) Fix $a = \tfrac{1}{2}(a_{\mathrm{fold}}(h) + a_0(h))$, let
+$m := \max(\psi_h(a, x_{\mathrm{lo}}), \psi_h(a, x_+)) \in (0, c)$, and
+choose $K := (m/(c-m) + 1)^{1/h} x_+ > 0$ and $b := c K^h > 0$. On the
+symmetric diagonal $x = y$, $H(x) := b/(K^h + x^h) - \psi_h(a, x)$ satisfies
+$b/(K^h + x_+^h) = c^2/(2c - m) > m$ (since $(c-m)^2 > 0$), so
+$H(x_{\mathrm{lo}}) > 0 > H(x_-) < 0 < H(x_+) > 0 > H(x_{\mathrm{hi}})$.
+Three applications of the intermediate value theorem yield $0 < s_1 < s_2 < s_3$
+with $H(s_i) = 0$.
 \end{proof}
 
-\begin{theorem}[Certified non-integer quadrastability and 2D folds at $h = 3/2$]
+\begin{theorem}[Certified non-integer quadrastability and nondegenerate 2D folds at $h = 3/2$]
 \label{thm:misa_h32}
 Consider the symmetric MISA network~\eqref{eq:misa_asym} at non-integer
 exponent $h = 3/2$ with $(a, K) = (7/4, 4)$ (so $K^{3/2} = 8$):
 \begin{enumerate}
-  \item (\lean{misa_h32_quadrastable_9}) At $b = 2/5$, there exist
+  \item (\lean{misa_h32_quadrastable_9}) At $b = 2/5$, there exist at least
     $9$ pairwise-distinct strictly positive steady states directly on
     \texttt{Real.rpow}, consisting of $4$ exponentially stable nodes,
     $4$ saddles, and $1$ unstable node on Mathlib's \texttt{fderivMatrix}.
@@ -432,10 +517,13 @@ exponent $h = 3/2$ with $(a, K) = (7/4, 4)$ (so $K^{3/2} = 8$):
     $(u, v) = (\sqrt{x}, \sqrt{y})$ with contraction factor
     $q \le 0.0256 < 1/2$.
   \item (\lean{misa_h32_certified_folds}) Varying $b > 0$, there
-    exist $2$ distinct exact 2D symmetric fold bifurcations
-    $(x_1^*, x_1^*, b_1^*)$ and $(x_2^*, x_2^*, b_2^*)$ with
-    $0 < x_1^* < x_2^*$, $b_i^* > 0$, and
-    $\det(\mathrm{fderivMatrix}) = 0$.
+    exist $2$ distinct nondegenerate 2D symmetric saddle-node folds
+    $(u_1^{*2}, u_1^{*2}, b_1^*)$ and $(u_2^{*2}, u_2^{*2}, b_2^*)$ with
+    $0 < u_1^* < u_2^*$, $b_i^* > 0$, satisfying equilibrium ($f = 0$),
+    simple zero eigenvalue ($\det(J) = 0$ and $\operatorname{tr}(J) > 0$),
+    quadratic nondegeneracy along the symmetric branch
+    ($\lambda_+'(u_i^*) \neq 0$), and parameter transversality
+    ($\partial_b f_0 = \partial_b f_1 = (8 + u_i^{*3})^{-1} > 0$).
 \end{enumerate}
 \end{theorem}
 
@@ -491,17 +579,18 @@ non-cooperative ($h = 1$) Michaelis--Menten channels:
 with strictly positive basal synthesis $v_0 > 0$, linear degradation
 $d > 0$, and channel parameters $v_i, K_i, w_j, M_j > 0$.
 
-\begin{theorem}[Sharp channel-count hierarchy and constructive partial-fraction theorem]
+\begin{theorem}[Exact universal channel-count formula and partial-fraction construction]
 \label{thm:mm}
 \leavevmode
 \begin{enumerate}
-  \item (\lean{mm_1species_m1_at_most_1}) Any network~\eqref{eq:mm}
-    with $m \le 1$ has at most $1$ positive steady state.
-  \item (\lean{mm_1species_m_le_3_at_most_3}) Any
-    network~\eqref{eq:mm} with $m \le 3$ (for every partition
-    $p + q \le 3$) has at most $3$ distinct positive steady states; in
-    particular, tristability ($5$ steady states) is impossible for
-    $m \le 3$.
+  \item (\lean{mm_1species_sharp_upper_bound},
+    \lean{mm_1species_m1_at_most_1}, \lean{mm_1species_m_le_3_at_most_3},
+    \lean{mm_1species_m_le_5_at_most_5}) For \emph{every} $m \in \N$, any
+    network~\eqref{eq:mm} with $m$ signed channels has at most
+    $2\lfloor m/2 \rfloor + 1$ distinct positive steady states. In
+    particular, $m \le 1 \Rightarrow \le 1$, $m \le 3 \Rightarrow \le 3$
+    (tristability requires $m \ge 4$), and $m \le 5 \Rightarrow \le 5$
+    (tetrastability requires $m \ge 6$).
   \item (\lean{mm_1species_general_2k_plus_1}) For every integer
     $k \ge 1$, every strictly increasing choice of $2k$ positive constants
     $0 < M_1 < K_1 < \dots < M_k < K_k$, and every strictly increasing
@@ -514,9 +603,10 @@ $d > 0$, and channel parameters $v_i, K_i, w_j, M_j > 0$.
     \]
     Consequently, $\{r_1, \dots, r_{2k+1}\}$ is the exact set of positive
     steady states, with alternating exponential stability ($k+1$ stable,
-    $k$ unstable).
+    $k$ unstable), establishing the exact maximum
+    $\mu_{\mathrm{MM}}(m) = 2\lfloor m/2 \rfloor + 1$ for all $m \in \N$.
   \item (\lean{mm_1species_m4_tristable_5_and_folds} and
-    \lean{mm_1species_m6_tetrastable_7}) The minimal integer
+    \lean{mm_1species_m6_tetrastable_7}) The provably minimal integer
     witnesses
     \begin{align*}
       \dot x &= 5 - x - \frac{120x}{1+x} + \frac{630x}{2+x}
@@ -527,21 +617,24 @@ $d > 0$, and channel parameters $v_i, K_i, w_j, M_j > 0$.
     \end{align*}
     have exact positive steady-state sets $\{1,2,3,4,5\}$ (with
     $f'(1) = -1/5$, $f'(2) = 1/60$, $f'(3) = -1/210$, $f'(4) = 1/280$,
-    $f'(5) = -1/126$, and $4$ exact positive-$v_0$ fold bifurcations in
-    $(1,2), (2,3), (3,4), (4,5)$) and $\{1,2,3,4,5,6,7\}$ ($4$ stable,
-    $3$ unstable), respectively.
+    $f'(5) = -1/126$, and $4$ certified nondegenerate positive-$v_0$
+    saddle-node folds in $(1,2), (2,3), (3,4), (4,5)$ satisfying $f = 0$,
+    $f_x = 0$, $f_{xx} \neq 0$, and $f_{v_0} = 1$) and $\{1,2,3,4,5,6,7\}$
+    ($4$ stable, $3$ unstable), respectively.
 \end{enumerate}
 \end{theorem}
 
 \begin{proof}[Proof sketch]
-(1)--(2) Clearing denominators of~\eqref{eq:mm} at $m = 3$ produces a
-degree-$4$ polynomial $P(x) = -d x^4 + a_3 x^3 + a_2 x^2 + a_1 x + a_0$
-with leading coefficient $-d < 0$ and constant term
-$a_0 = v_0 \prod K_i \prod M_j > 0$. If $P$ had four distinct positive
-roots $r_1, \dots, r_4$, then $P(x) = -d \prod_{i=1}^4 (x - r_i)$ would
-force $a_0 = P(0) = -d r_1 r_2 r_3 r_4 < 0$, a contradiction.
+(1) Clearing denominators of~\eqref{eq:mm} produces a polynomial $P(x)$ of
+degree $m + 1$ with leading coefficient $-d < 0$ and constant term
+$P(0) = v_0 \prod_{i=1}^m K_i > 0$. If $m = 2k$ is even, $P$ has at most
+$m + 1 = 2k + 1$ roots. If $m = 2k - 1$ is odd, then $m + 1 = 2k$ is even;
+if $P$ had $2k$ distinct positive roots $r_1, \dots, r_{2k}$, degree and
+leading-coefficient matching would force
+$P(x) = -d \prod_{j=1}^{2k} (x - r_j)$, whence
+$P(0) = -d (-1)^{2k} \prod_{j=1}^{2k} r_j < 0$, contradicting $P(0) > 0$.
 
-(3) Write $a_0 < a_1 < \dots < a_{2k-1}$ for the interleaved poles
+(2) Write $a_0 < a_1 < \dots < a_{2k-1}$ for the interleaved poles
 $M_1 < K_1 < \dots < M_k < K_k$ and take $d = 1$,
 $v_0 = (\prod r_i)/(\prod a_t) > 0$. The residue of
 $R(x) = -\prod(x - r_i)/\prod(a_t + x)$ at $x = -a_t$ is
@@ -559,7 +652,7 @@ identity.
 The Lean~4.36.0 codebase (\lean{lean/CRNTNonMass/}) comprises four
 modules (\lean{Interval.lean}, \lean{Arrhenius.lean}, \lean{HillMISA.lean},
 and \lean{MichaelisMenten.lean}) together with an axiom audit file
-(\lean{CheckAxioms.lean}) checking all $27$ exported theorems.
+(\lean{CheckAxioms.lean}) checking all $31$ exported theorems.
 Continuous integration on GitHub Actions verifies:
 \begin{enumerate}
   \item \lean{lake build} and \lean{lake env lean CheckAxioms.lean}
@@ -571,13 +664,21 @@ Continuous integration on GitHub Actions verifies:
     Tectonic.
 \end{enumerate}
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{10}
 
 \bibitem{BalakotaiahLuss1982}
 V.~Balakotaiah and D.~Luss,
 \emph{Exact steady-state multiplicity criteria for two consecutive or
 parallel reactions in lumped-parameter systems},
-Chem.\ Eng.\ Sci.\ \textbf{37} (1982), no.~3, 433--445.
+Chem.\ Eng.\ Sci.\ \textbf{37} (1982), no.~3, 433--445,
+doi:10.1016/0009-2509(82)80096-1.
+
+\bibitem{BalakotaiahLuss1982b}
+V.~Balakotaiah and D.~Luss,
+\emph{Structure of the steady-state solutions of lumped-parameter
+chemically reacting systems},
+Chem.\ Eng.\ Sci.\ \textbf{37} (1982), no.~11, 1611--1623,
+doi:10.1016/0009-2509(82)80030-4.
 
 \bibitem{Besevic2026MassAction}
 I.~Besevic,
@@ -600,7 +701,8 @@ Applied Mathematical Sciences, vol.~202, Springer, Cham, 2019.
 R.~Guantes and J.~F.~Poyatos,
 \emph{Multistable decision switches for flexible control of epigenetic
 differentiation},
-PLoS Comput.\ Biol.\ \textbf{4} (2008), no.~11, e1000235.
+PLoS Comput.\ Biol.\ \textbf{4} (2008), no.~11, e1000235,
+doi:10.1371/journal.pcbi.1000235.
 
 \bibitem{Huang2007}
 S.~Huang, Y.-P.~Guo, G.~May, and T.~Enver,

@@ -1,35 +1,37 @@
-# Non-Mass-Action CRNT: Sharp Multistability Thresholds, Certified Tetrastability, and Exact Fold Bifurcations
+# Non-Mass-Action CRNT: Sharp Multistability Thresholds, Certified Tetrastability, and Nondegenerate Fold Bifurcations
 
 [![CI](https://github.com/ivan-fr/crnt-nonmass-action/actions/workflows/ci.yml/badge.svg)](https://github.com/ivan-fr/crnt-nonmass-action/actions/workflows/ci.yml)
 
-Formal Lean 4.36.0 (`Mathlib v4.36.0`) proofs and independent 250-digit `mpmath` verification of sharp multistability obstructions, high-multiplicity witnesses (including 4D Arrhenius **tetrastability** and non-integer Hill **quadrastability**), and exact singular-Jacobian **fold / cusp bifurcations** across three non-mass-action kinetic families:
+Formal Lean 4.36.0 (`Mathlib v4.36.0`) proofs and independent 250-digit `mpmath` verification of sharp multistability obstructions, high-multiplicity witnesses (including 4D Arrhenius **tetrastability** and non-integer Hill **quadrastability**), and certified **nondegenerate saddle-node (fold) / cusp bifurcations** across three non-mass-action kinetic families:
 
 1. **Exact Arrhenius non-isothermal CSTRs ($e^{-\gamma_i/T}$)**
-   - Sharp upper bound $\le 3$ positive steady states for 1-reaction $A \to B$ (`arrhenius_1rxn_at_most_3`).
-   - Exact closed-form cusp monostability threshold: $T_c \ge \gamma/4$ or $B \le 4 T_c^2 / (\gamma - 4 T_c)$ (`arrhenius_1rxn_monostable_threshold`).
-   - Exact cusp organizing center at $(T_c, B, \gamma) = (1, 1, 8)$, $(T_*, \mathrm{Da}_*) = (4/3, \tfrac{1}{2} e^6)$ with $G = G' = G'' = 0$ and $G''' = 81/8$ (`arrhenius_1rxn_exact_cusp`).
-   - Certified 1D bistability (3 equilibria + 2 folds), 3D consecutive $A \to B \to C$ **tristability** (5 equilibria: 3 exponentially stable via 3×3 Routh–Hurwitz + 2 unstable; 4 exact 3D folds), and 4D consecutive $A \to B \to C \to D$ **tetrastability** (7 equilibria: 4 exponentially stable via 4×4 Routh–Hurwitz + 3 unstable; 6 exact 4D folds with $\det(\mathrm{fderivMatrix}) = 0$).
+   - Classical 1D multiplicity bound $\le 3$ (`arrhenius_1rxn_at_most_3`), closed-form cusp monostability threshold $T_c \ge \gamma/4$ or $B \le 4 T_c^2 / (\gamma - 4 T_c)$ (`arrhenius_1rxn_monostable_threshold`), and exact cusp organizing center $(T_c, B, \gamma) = (1, 1, 8)$, $(T_*, \mathrm{Da}_*) = (4/3, \tfrac{1}{2} e^6)$ with $G = G' = G'' = 0$, $G''' = 81/8$ (`arrhenius_1rxn_exact_cusp`) — formally verified directly on `Real.exp` (building on Bilous–Amundson 1955; Uppal–Ray–Poore 1974).
+   - **1D bistability** (`arrhenius_1rxn_bistable_3_and_folds`): **exact** steady-state count ($= 3$: 2 stable, 1 unstable) + 2 nondegenerate 1D saddle-node folds ($f = 0, f_T = 0, f_{TT} \neq 0, f_{T_c} = 1$).
+   - **3D consecutive $A \to B \to C$ tristability** (`arrhenius_2rxn_tristable_5_and_folds`, formally certifying the 5-steady-state regime of Balakotaiah–Luss, *Chem. Eng. Sci.* **37**(3), 433–445, 1982, DOI `10.1016/0009-2509(82)80096-1`): at least 5 distinct positive steady states (3 exponentially stable via 3×3 Routh–Hurwitz on `fderivMatrix`, 2 unstable) + 4 nondegenerate 3D saddle-node folds ($f = 0$, $\det J = 0$, simple zero eigenvalue $c_2(J) > 0$, $F_2''(T^*) \neq 0$, $\partial_{T_c} F_2 = -1$).
+   - **4D consecutive $A \to B \to C \to D$ tetrastability** (`arrhenius_3rxn_tetrastable_7_and_folds`): at least 7 distinct positive steady states (4 exponentially stable via 4×4 Routh–Hurwitz on `fderivMatrix`, 3 unstable) + 6 nondegenerate 4D saddle-node folds ($f = 0$, $\det J = 0$, simple zero eigenvalue $c_3(J) > 0$, $F_3''(T^*) \neq 0$, $\partial_{T_c} F_3 = -1$).
 
 2. **Real-exponent Hill 2-gene MISA networks ($x^h / (K^h + x^h)$, $h \in \mathbb{R}_{>0}$)**
-   - Sharp universal monostability obstruction at $h = 1$: for **all** 8 positive asymmetric parameters and **all** 4 real exponents $h_1, h_2, h_3, h_4 \in (0, 1]$, at most one positive steady state exists (`misa_unique_for_h_le_1`).
-   - Universal cusp-to-positivity window $a_{\mathrm{fold}}(h) < a_0(h)$ for **every** real $h > 1$ (`misa_cusp_window_all_h_gt_1`).
-   - Certified **9-equilibrium quadrastability** (4 stable nodes, 4 saddles, 1 unstable node) at non-integer exponent $h = 3/2$, $(a, b, K) = (7/4, 2/5, 4)$ directly on Mathlib's `Real.rpow` and `fderiv` via proven 2D $\ell_\infty$-Krawczyk boxes (`misa_h32_quadrastable_9`), plus 2 exact 2D symmetric fold bifurcations (`misa_h32_certified_folds`).
-   - Independent 250-digit verification also covers 2 asymmetric 2D Moore–Spence folds at $h = 3/2$ and 9-equilibrium quadrastability at $h = 5/4$, $(a, b, K) = (8/5, 2/5, 16)$.
+   - **Complete sharp all-real-exponent dichotomy at $h = 1$** (`misa_unique_for_h_le_1`, `misa_cusp_window_all_h_gt_1`, `misa_multistationary_all_h_gt_1`, `misa_sharp_dichotomy_h_eq_1`): universal monostability for **all** 8 positive asymmetric parameters and **all** 4 real exponents $h_1, h_2, h_3, h_4 \in (0, 1]$, versus multistationarity (at least 3 positive steady states) of the actual 2D MISA ODE for **every** real $h > 1$ (extending the integer-$h$ multistability analyses of Huang et al. 2007 and Guantes–Poyatos, *PLoS Comput. Biol.* **4**(11), e1000235, 2008, DOI `10.1371/journal.pcbi.1000235`).
+   - Certified **non-integer quadrastability** at $h = 3/2$, $(a, b, K) = (7/4, 2/5, 4)$ (`misa_h32_quadrastable_9`): at least 9 pairwise-distinct positive steady states (4 stable nodes, 4 saddles, 1 unstable node) directly on `Real.rpow` and `fderiv` via proven 2D $\ell_\infty$-Krawczyk boxes, plus 2 **nondegenerate 2D symmetric saddle-node folds** (`misa_h32_certified_folds`: $f = 0$, $\det J = 0$, simple zero eigenvalue $\mathrm{tr}(J) > 0$, quadratic nondegeneracy $\lambda_+'(u^*) \neq 0$, and parameter transversality $\partial_b f_0 > 0$).
+   - Independent 250-digit verification (`verify_250dps.py`) also covers 2 asymmetric 2D Moore–Spence folds at $h = 3/2$ and 9-equilibrium quadrastability at $h = 5/4$, $(a, b, K) = (8/5, 2/5, 16)$.
 
 3. **Pure Michaelis–Menten 1-species networks ($h = 1$, zero cooperativity)**
-   - Sharp channel-count parity obstructions: $m \le 1 \implies \le 1$ steady state (`mm_1species_m1_at_most_1`); $m \le 3 \implies \le 3$ steady states (`mm_1species_m_le_3_at_most_3`), proving tristability requires $m \ge 4$.
-   - General constructive partial-fraction theorem realizing $2k+1$ positive steady states with alternating exponential stability for **every** $k \ge 1$ using $m = 2k$ channels (`mm_1species_general_2k_plus_1`).
-   - Exact integer minimal witnesses: $m = 4$ tristability with steady states $\{1, 2, 3, 4, 5\}$ and 4 exact folds (`mm_1species_m4_tristable_5_and_folds`), and $m = 6$ tetrastability with steady states $\{1, 2, 3, 4, 5, 6, 7\}$ (`mm_1species_m6_tetrastable_7`).
+   - **Exact universal channel-count formula $\mu_{\mathrm{MM}}(m) = 2\lfloor m/2 \rfloor + 1$ for all $m \in \mathbb{N}$**:
+     - Universal polynomial parity upper bound (`mm_1species_sharp_upper_bound`) proving at most $2\lfloor m/2 \rfloor + 1$ positive steady states for **every** $m \in \mathbb{N}$, with explicit corollaries $m \le 1 \implies \le 1$ (`mm_1species_m1_at_most_1`), $m \le 3 \implies \le 3$ (`mm_1species_m_le_3_at_most_3`, formal minimality of $m = 4$ for tristability), and $m \le 5 \implies \le 5$ (`mm_1species_m_le_5_at_most_5`, formal minimality of $m = 6$ for tetrastability).
+     - General constructive partial-fraction theorem (`mm_1species_general_2k_plus_1`) realizing **exactly** $2k+1$ positive steady states with alternating exponential stability for **every** $k \ge 1$ using $m = 2k$ channels.
+     - Provably minimal integer witnesses: $m = 4$ tristability with **exact** steady-state set $\{1, 2, 3, 4, 5\}$ and 4 nondegenerate folds (`mm_1species_m4_tristable_5_and_folds`: $f = 0, f_x = 0, f_{xx} \neq 0, f_{v_0} = 1$), and $m = 6$ tetrastability with **exact** steady-state set $\{1, 2, 3, 4, 5, 6, 7\}$ (`mm_1species_m6_tetrastable_7`).
+
+> **Scope note on exact vs. lower-bound equilibrium counts in Lean 4:** Lean 4 certifies **exact** positive steady-state counts (`∀ x > 0, f x = 0 ↔ ...`) for 1D Arrhenius ($= 3$) and all Michaelis–Menten theorems ($= 2k+1$, $= 5$ for $m=4$, $= 7$ for $m=6$). For 3D Arrhenius ($\ge 5$), 4D Arrhenius ($\ge 7$), and 2D Hill MISA at $h = 3/2$ ($\ge 9$), Lean 4 certifies pairwise-distinct lower bounds with proven stability classes, while global root counts are verified numerically in `verify_250dps.py`.
 
 ## Repository Structure
 
 | Path | Description |
 | --- | --- |
 | `lean/CRNTNonMass/Interval.lean` | Bounded-denominator `QIv` ($D = 2^{64}$), proven-sound `QIv.expNeg` on `Real.exp`, 2×2 / 3×3 / 4×4 Routh–Hurwitz stability & instability theorems, and 2D $\ell_\infty$-Krawczyk contraction theorem. |
-| `lean/CRNTNonMass/Arrhenius.lean` | Pillar 1: 1D/3D/4D exact Arrhenius CSTR theorems, Schur-complement determinant identities, 3D tristability + 4 folds, 4D tetrastability + 6 folds. |
-| `lean/CRNTNonMass/HillMISA.lean` | Pillar 2: sharp $h = 1$ dichotomy, universal $h > 1$ window, certified $h = 3/2$ 9-equilibrium quadrastability and 2D folds on `Real.rpow` + `fderiv`. |
-| `lean/CRNTNonMass/MichaelisMenten.lean` | Pillar 3: $m \le 1, 3$ parity obstructions, general $2k+1$ partial-fraction construction, minimal integer $m = 4$ and $m = 6$ witnesses. |
-| `lean/CheckAxioms.lean` | Strict `#print axioms` audit for all 27 exported theorems (only `[propext, Classical.choice, Quot.sound]`). |
+| `lean/CRNTNonMass/Arrhenius.lean` | Pillar 1: 1D/3D/4D exact Arrhenius CSTR theorems, Schur-complement determinant identities, exact 1D bistability, 3D tristability + 4 nondegenerate folds, 4D tetrastability + 6 nondegenerate folds. |
+| `lean/CRNTNonMass/HillMISA.lean` | Pillar 2: complete sharp if-and-only-if $h = 1$ dichotomy for all real $h > 0$, universal $h > 1$ window & 2D multistationarity, certified $h = 3/2$ quadrastability ($\ge 9$) and 2 nondegenerate 2D folds on `Real.rpow` + `fderiv`. |
+| `lean/CRNTNonMass/MichaelisMenten.lean` | Pillar 3: universal $2\lfloor m/2 \rfloor + 1$ upper bound for all $m \in \mathbb{N}$ (including formal minimality of $m = 4$ and $m = 6$), general $2k+1$ partial-fraction construction, minimal integer $m = 4$ (+ 4 nondegenerate folds) and $m = 6$ witnesses. |
+| `lean/CheckAxioms.lean` | Strict `#print axioms` audit for all 31 exported theorems (only `[propext, Classical.choice, Quot.sound]`). |
 | `verify_250dps.py` | Standalone 250-digit `mpmath` + exact `fractions.Fraction` verifier (zero external solver dependencies). |
 | `paper/crnt_nonmass_action.tex` / `.pdf` | Pure 7-bit ASCII AMS LaTeX paper and compiled PDF. |
 

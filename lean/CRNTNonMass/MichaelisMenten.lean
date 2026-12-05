@@ -186,6 +186,195 @@ private lemma eval_sum_finset {ι : Type*} (s : Finset ι) (f : ι → Polynomia
     (∑ i ∈ s, f i).eval x = ∑ i ∈ s, (f i).eval x :=
   map_sum (Polynomial.evalRingHom x) f s
 
+/-- Universal sharp channel-count upper bound for ALL `m : ℕ`: any 1-species pure
+    Michaelis-Menten network with `m` signed channels (`v0 > 0`, `d > 0`, `K_i > 0`,
+    arbitrary `c_i ∈ ℝ`) admits at most `2 * (m / 2) + 1` distinct positive steady states.
+    In particular, odd `m = 2k - 1` cannot exceed `2k - 1` steady states, so achieving
+    `2k + 1` steady states (`k + 1`-stability) provably requires at least `m = 2k` channels. -/
+theorem mm_1species_sharp_upper_bound (m : ℕ) {v0 d : ℝ} {c K : Fin m → ℝ}
+    (hv0 : 0 < v0) (hd : 0 < d) (hK : ∀ i, 0 < K i)
+    (r : Fin (2 * (m / 2) + 2) → ℝ) (hpos : ∀ j, 0 < r j) (hinj : Function.Injective r)
+    (hzero : ∀ j, mmRHS v0 d c K (r j) = 0) :
+    False := by
+  let QK : Polynomial ℝ := ∏ i : Fin m, (Polynomial.C (K i) + Polynomial.X)
+  have hQK_monic : QK.Monic :=
+    Polynomial.monic_prod_of_monic _ _ fun i _ => by
+      simpa [add_comm] using Polynomial.monic_X_add_C (K i)
+  have hQK_deg : QK.natDegree = m := by
+    dsimp only [QK]
+    rw [Polynomial.natDegree_prod_of_monic _ _ (fun i _ => by
+      simpa [add_comm] using Polynomial.monic_X_add_C (K i))]
+    simp
+  let P : Polynomial ℝ :=
+    (Polynomial.C v0 - Polynomial.C d * Polynomial.X) * QK +
+    ∑ i : Fin m, Polynomial.C (c i) * Polynomial.X *
+      (∏ j ∈ Finset.univ.erase i, (Polynomial.C (K j) + Polynomial.X))
+  let mainP : Polynomial ℝ := Polynomial.C (-d) * (Polynomial.X * QK)
+  let restP : Polynomial ℝ :=
+    Polynomial.C v0 * QK +
+    ∑ i : Fin m, Polynomial.C (c i) * Polynomial.X *
+      (∏ j ∈ Finset.univ.erase i, (Polynomial.C (K j) + Polynomial.X))
+  have hP_split : P = mainP + restP := by
+    dsimp only [P, mainP, restP]
+    rw [map_neg]
+    ring
+  have hXQK_monic : (Polynomial.X * QK).Monic := Polynomial.monic_X.mul hQK_monic
+  have hXQK_deg : (Polynomial.X * QK).natDegree = m + 1 := by
+    rw [Polynomial.natDegree_X_mul hQK_monic.ne_zero, hQK_deg]
+  have hd_ne : (-d : ℝ) ≠ 0 := by linarith
+  have hmain_deg : mainP.natDegree = m + 1 := by
+    dsimp only [mainP]
+    rw [Polynomial.natDegree_C_mul hd_ne, hXQK_deg]
+  have hrest_deg : restP.natDegree ≤ m := by
+    have h1 : (Polynomial.C v0 * QK).natDegree ≤ m := by
+      calc (Polynomial.C v0 * QK).natDegree ≤ (Polynomial.C v0).natDegree + QK.natDegree :=
+            Polynomial.natDegree_mul_le
+        _ = m := by simp [hQK_deg]
+    have h2 : (∑ i : Fin m, Polynomial.C (c i) * Polynomial.X *
+          (∏ j ∈ Finset.univ.erase i, (Polynomial.C (K j) + Polynomial.X))).natDegree ≤ m := by
+      refine (Polynomial.natDegree_sum_le _ _).trans ?_
+      rw [Finset.fold_max_le]
+      refine ⟨Nat.zero_le _, fun i _ => ?_⟩
+      have hQi_deg : (∏ j ∈ Finset.univ.erase i, (Polynomial.C (K j) + Polynomial.X)).natDegree =
+          m - 1 := by
+        rw [Polynomial.natDegree_prod_of_monic _ _ (fun j _ => by
+          simpa [add_comm] using Polynomial.monic_X_add_C (K j))]
+        simp [Finset.card_erase_of_mem (Finset.mem_univ i)]
+      have hm1 : 1 ≤ m := by have := i.2; omega
+      calc _ ≤ (Polynomial.C (c i) * Polynomial.X).natDegree +
+              (∏ j ∈ Finset.univ.erase i, (Polynomial.C (K j) + Polynomial.X)).natDegree :=
+              Polynomial.natDegree_mul_le
+        _ ≤ ((Polynomial.C (c i)).natDegree + Polynomial.X.natDegree) + (m - 1) := by
+              rw [hQi_deg]; exact Nat.add_le_add_right Polynomial.natDegree_mul_le _
+        _ ≤ m := by simp; omega
+    exact (Polynomial.natDegree_add_le _ _).trans (max_le h1 h2)
+  have hP_deg : P.natDegree = m + 1 := by
+    rw [hP_split, Polynomial.natDegree_add_eq_left_of_natDegree_lt (by omega)]
+    exact hmain_deg
+  have hP_coeff : P.coeff (m + 1) = -d := by
+    rw [hP_split, Polynomial.coeff_add,
+      Polynomial.coeff_eq_zero_of_natDegree_lt (by omega : restP.natDegree < m + 1), add_zero]
+    dsimp only [mainP]
+    rw [Polynomial.coeff_C_mul, ← hXQK_deg, Polynomial.coeff_natDegree, hXQK_monic.leadingCoeff, mul_one]
+  have hP_ne : P ≠ 0 := by
+    intro h0
+    have := hP_coeff
+    rw [h0, Polynomial.coeff_zero] at this
+    linarith
+  have hP_eval_zero : ∀ j : Fin (2 * (m / 2) + 2), P.eval (r j) = 0 := by
+    intro j
+    have hx := hpos j
+    have hfx := hzero j
+    have hmul := congrArg (· * (∏ i : Fin m, (K i + r j))) hfx
+    simp only [mmRHS, zero_mul, add_mul, Finset.sum_mul] at hmul
+    have hsum_eq : (∑ i : Fin m, c i * r j / (K i + r j) * ∏ u : Fin m, (K u + r j)) =
+        ∑ i : Fin m, c i * r j * ∏ u ∈ Finset.univ.erase i, (K u + r j) := by
+      apply Finset.sum_congr rfl
+      intro i _
+      have hi_ne : K i + r j ≠ 0 := by linarith [hK i]
+      have hsplit : (∏ u : Fin m, (K u + r j)) =
+          (K i + r j) * ∏ u ∈ Finset.univ.erase i, (K u + r j) :=
+        (Finset.mul_prod_erase Finset.univ (fun u => K u + r j) (Finset.mem_univ i)).symm
+      rw [hsplit]
+      field_simp [hi_ne]
+    simp only [P, QK, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_mul,
+      eval_sum_finset, Polynomial.eval_prod, Polynomial.eval_C, Polynomial.eval_X]
+    rw [← hsum_eq]
+    exact hmul
+  let S : Finset ℝ := Finset.univ.image r
+  have hS_card : S.card = 2 * (m / 2) + 2 := by
+    rw [Finset.card_image_of_injective _ hinj]
+    simp
+  rcases Nat.even_or_odd m with ⟨k, hk⟩ | ⟨k, hk⟩
+  · -- Even `m = 2k`: `2 * (m / 2) + 2 = m + 2 > m + 1 = P.natDegree`:
+    have hS_sub : S.val ⊆ P.roots := by
+      intro z hz
+      rw [Polynomial.mem_roots hP_ne, Polynomial.IsRoot.def]
+      have hz' : z ∈ S := hz
+      simp only [S, Finset.mem_image, Finset.mem_univ, true_and] at hz'
+      rcases hz' with ⟨j, rfl⟩
+      exact hP_eval_zero j
+    have hcard_le : S.card ≤ P.roots.card :=
+      Multiset.card_le_card (Multiset.le_iff_subset S.nodup |>.mpr hS_sub)
+    have hroots_le : P.roots.card ≤ P.natDegree := Polynomial.card_roots' P
+    omega
+  · -- Odd `m = 2k + 1`: `2 * (m / 2) + 2 = m + 1` is EVEN, forcing `P = -d * ∏ (X - r_j)`
+    -- and contradicting `P(0) > 0` vs `R(0) < 0`:
+    have hn_eq : 2 * (m / 2) + 2 = m + 1 := by omega
+    let R : Polynomial ℝ :=
+      Polynomial.C (-d) * ∏ j : Fin (2 * (m / 2) + 2), (Polynomial.X - Polynomial.C (r j))
+    have hRprod_monic : (∏ j : Fin (2 * (m / 2) + 2), (Polynomial.X - Polynomial.C (r j))).Monic :=
+      Polynomial.monic_prod_of_monic _ _ fun j _ => Polynomial.monic_X_sub_C (r j)
+    have hRprod_deg :
+        (∏ j : Fin (2 * (m / 2) + 2), (Polynomial.X - Polynomial.C (r j))).natDegree = m + 1 := by
+      rw [Polynomial.natDegree_prod_of_monic _ _ (fun j _ => Polynomial.monic_X_sub_C (r j))]
+      simp [hn_eq]
+    have hR_deg : R.natDegree = m + 1 := by
+      dsimp only [R]
+      rw [Polynomial.natDegree_C_mul hd_ne, hRprod_deg]
+    have hR_coeff : R.coeff (m + 1) = -d := by
+      dsimp only [R]
+      rw [Polynomial.coeff_C_mul, ← hRprod_deg, Polynomial.coeff_natDegree,
+        hRprod_monic.leadingCoeff, mul_one]
+    let D : Polynomial ℝ := P - R
+    have hD_zero : D = 0 := by
+      by_contra hD_ne
+      have hD_deg_le : D.natDegree ≤ m + 1 := by
+        calc D.natDegree ≤ max P.natDegree R.natDegree := Polynomial.natDegree_sub_le _ _
+          _ = m + 1 := by rw [hP_deg, hR_deg, max_self]
+      have hD_deg_lt : D.natDegree < m + 1 := by
+        refine lt_of_le_of_ne hD_deg_le ?_
+        intro heq
+        have hlc : D.coeff (m + 1) = 0 := by
+          dsimp only [D]; rw [Polynomial.coeff_sub, hP_coeff, hR_coeff, sub_self]
+        have hne0 : D.leadingCoeff ≠ 0 := Polynomial.leadingCoeff_ne_zero.mpr hD_ne
+        rw [Polynomial.leadingCoeff, heq] at hne0
+        exact hne0 hlc
+      have hS_sub : S.val ⊆ D.roots := by
+        intro z hz
+        rw [Polynomial.mem_roots hD_ne, Polynomial.IsRoot.def]
+        have hz' : z ∈ S := hz
+        simp only [S, Finset.mem_image, Finset.mem_univ, true_and] at hz'
+        rcases hz' with ⟨j, rfl⟩
+        dsimp only [D]
+        rw [Polynomial.eval_sub, hP_eval_zero j]
+        have hR0 : R.eval (r j) = 0 := by
+          simp only [R, Polynomial.eval_mul, Polynomial.eval_prod, Polynomial.eval_sub,
+            Polynomial.eval_X, Polynomial.eval_C]
+          rw [Finset.prod_eq_zero (Finset.mem_univ j) (sub_self _), mul_zero]
+        rw [hR0, sub_zero]
+      have hcard_le : S.card ≤ D.roots.card :=
+        Multiset.card_le_card (Multiset.le_iff_subset S.nodup |>.mpr hS_sub)
+      have hroots_le : D.roots.card ≤ D.natDegree := Polynomial.card_roots' D
+      omega
+    have hP_eq_R : P = R := sub_eq_zero.mp hD_zero
+    have hP0_pos : 0 < P.eval 0 := by
+      simp only [P, QK, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_mul,
+        eval_sum_finset, Polynomial.eval_prod, Polynomial.eval_C, Polynomial.eval_X,
+        mul_zero, zero_mul, sub_zero, add_zero, Finset.sum_const_zero]
+      exact mul_pos hv0 (Finset.prod_pos fun i _ => hK i)
+    have hR0_neg : R.eval 0 < 0 := by
+      simp only [R, Polynomial.eval_mul, Polynomial.eval_prod, Polynomial.eval_sub,
+        Polynomial.eval_X, Polynomial.eval_C, zero_sub]
+      rw [Finset.prod_neg, Finset.card_univ, Fintype.card_fin]
+      have hev : Even (2 * (m / 2) + 2) := ⟨m / 2 + 1, by omega⟩
+      rw [hev.neg_one_pow, one_mul]
+      have hprod_pos : 0 < ∏ j : Fin (2 * (m / 2) + 2), r j :=
+        Finset.prod_pos fun j _ => hpos j
+      nlinarith
+    rw [hP_eq_R] at hP0_pos
+    linarith
+
+/-- Sharp `m ≤ 5` parity obstruction: no 1-species pure Michaelis-Menten network with at most
+    5 channels can possess 6 distinct positive steady states. In particular, tetrastability
+    (7 steady states) provably requires `m ≥ 6` channels, proving minimality of `mm6RHS`. -/
+theorem mm_1species_m_le_5_at_most_5 {v0 d : ℝ} {c K : Fin 5 → ℝ}
+    (hv0 : 0 < v0) (hd : 0 < d) (hK : ∀ i, 0 < K i)
+    (r : Fin 6 → ℝ) (hpos : ∀ j, 0 < r j) (hinj : Function.Injective r)
+    (hzero : ∀ j, mmRHS v0 d c K (r j) = 0) :
+    False :=
+  mm_1species_sharp_upper_bound 5 hv0 hd hK r hpos hinj hzero
+
 /-- Exact rational-fraction construction achieving `2k + 1` positive steady states with `m = 2k`
     pure Michaelis-Menten channels (`k` inhibition + `k` activation) and strictly positive rates
     for EVERY `k ≥ 1`, with alternating exponential stability (`k + 1` stable, `k` unstable). -/
@@ -659,9 +848,40 @@ lemma hasDerivAt_mm4RHS (v0 : ℝ) {x : ℝ} (hx : 0 < x) :
   · ext y; unfold mm4RHS; simp
   · ring
 
+lemma hasDerivAt_mm4RHS_deriv {x : ℝ} (hx : 0 < x) :
+    HasDerivAt
+      (fun y : ℝ => -1 - 120 / (1 + y) ^ 2 + 1260 / (2 + y) ^ 2 - 3360 / (3 + y) ^ 2 + 2520 / (4 + y) ^ 2)
+      (240 / (1 + x) ^ 3 - 2520 / (2 + x) ^ 3 + 6720 / (3 + x) ^ 3 - 5040 / (4 + x) ^ 3) x := by
+  have h1 : 1 + x ≠ 0 := by linarith
+  have h2 : 2 + x ≠ 0 := by linarith
+  have h3 : 3 + x ≠ 0 := by linarith
+  have h4 : 4 + x ≠ 0 := by linarith
+  have d_inv2 : ∀ (c K : ℝ), K + x ≠ 0 →
+      HasDerivAt (fun y : ℝ => c / (K + y) ^ 2) (-2 * c / (K + x) ^ 3) x := by
+    intro c K hK
+    have hlin : HasDerivAt (fun y : ℝ => K + y) 1 x := by
+      simpa using (hasDerivAt_id x).const_add K
+    have hsq : HasDerivAt (fun y : ℝ => (K + y) ^ 2) (2 * (K + x)) x := by
+      simpa [pow_one] using hlin.pow 2
+    have hq := (hasDerivAt_const x c).div hsq (pow_ne_zero 2 hK)
+    exact hq.congr_deriv (by field_simp [hK]; ring)
+  have hd := ((((hasDerivAt_const x (-1 : ℝ)).sub (d_inv2 120 1 h1)).add
+    (d_inv2 1260 2 h2)).sub (d_inv2 3360 3 h3)).add (d_inv2 2520 4 h4)
+  exact hd.congr_deriv (by field_simp [h1, h2, h3, h4]; ring)
+
+lemma hasDerivAt_mm4RHS_param (x v0 : ℝ) :
+    HasDerivAt (fun s : ℝ => mm4RHS s x) 1 v0 := by
+  have h := (hasDerivAt_id v0).add_const
+    (-x - 120 * x / (1 + x) + 630 * x / (2 + x) - 1120 * x / (3 + x) + 630 * x / (4 + x))
+  have hfun : (fun s : ℝ => mm4RHS s x) =
+      fun s => s + (-x - 120 * x / (1 + x) + 630 * x / (2 + x) - 1120 * x / (3 + x) + 630 * x / (4 + x)) := by
+    ext s; unfold mm4RHS; ring
+  rw [hfun]; exact h
+
 /-- Sharp minimal `m = 4` tristable witness (`v0 = 5`): exact positive steady-state set
-    `{1, 2, 3, 4, 5}`, alternating stability (`1, 3, 5` stable; `2, 4` unstable), and 4 exact
-    fold bifurcations `(x_j^*, v_{0,j}^*)` in `(1,2), (2,3), (3,4), (4,5)` with `v_{0,j}^* > 0`. -/
+    `{1, 2, 3, 4, 5}`, alternating stability (`1, 3, 5` stable; `2, 4` unstable), and 4 certified
+    nondegenerate 1D saddle-node (fold) bifurcations `(x_j^*, v_{0,j}^*)` in `(1,2), (2,3),
+    (3,4), (4,5)` with `v_{0,j}^* > 0`, `f = 0`, `f_x = 0`, `f_xx ≠ 0`, and `f_{v0} = 1 ≠ 0`. -/
 theorem mm_1species_m4_tristable_5_and_folds :
     (∀ x : ℝ, 0 < x → (mm4RHS 5 x = 0 ↔ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5)) ∧
     deriv (mm4RHS 5) 1 = -1 / 5 ∧
@@ -669,10 +889,14 @@ theorem mm_1species_m4_tristable_5_and_folds :
     deriv (mm4RHS 5) 3 = -1 / 210 ∧
     deriv (mm4RHS 5) 4 = 1 / 280 ∧
     deriv (mm4RHS 5) 5 = -1 / 126 ∧
-    (∃ x1 v1, 1 < x1 ∧ x1 < 2 ∧ 0 < v1 ∧ mm4RHS v1 x1 = 0 ∧ deriv (mm4RHS v1) x1 = 0) ∧
-    (∃ x2 v2, 2 < x2 ∧ x2 < 3 ∧ 0 < v2 ∧ mm4RHS v2 x2 = 0 ∧ deriv (mm4RHS v2) x2 = 0) ∧
-    (∃ x3 v3, 3 < x3 ∧ x3 < 4 ∧ 0 < v3 ∧ mm4RHS v3 x3 = 0 ∧ deriv (mm4RHS v3) x3 = 0) ∧
-    (∃ x4 v4, 4 < x4 ∧ x4 < 5 ∧ 0 < v4 ∧ mm4RHS v4 x4 = 0 ∧ deriv (mm4RHS v4) x4 = 0) := by
+    (∃ x1 v1, 1 < x1 ∧ x1 < 2 ∧ 0 < v1 ∧ mm4RHS v1 x1 = 0 ∧ deriv (mm4RHS v1) x1 = 0 ∧
+      deriv (deriv (mm4RHS v1)) x1 ≠ 0 ∧ deriv (fun s => mm4RHS s x1) v1 = 1) ∧
+    (∃ x2 v2, 2 < x2 ∧ x2 < 3 ∧ 0 < v2 ∧ mm4RHS v2 x2 = 0 ∧ deriv (mm4RHS v2) x2 = 0 ∧
+      deriv (deriv (mm4RHS v2)) x2 ≠ 0 ∧ deriv (fun s => mm4RHS s x2) v2 = 1) ∧
+    (∃ x3 v3, 3 < x3 ∧ x3 < 4 ∧ 0 < v3 ∧ mm4RHS v3 x3 = 0 ∧ deriv (mm4RHS v3) x3 = 0 ∧
+      deriv (deriv (mm4RHS v3)) x3 ≠ 0 ∧ deriv (fun s => mm4RHS s x3) v3 = 1) ∧
+    (∃ x4 v4, 4 < x4 ∧ x4 < 5 ∧ 0 < v4 ∧ mm4RHS v4 x4 = 0 ∧ deriv (mm4RHS v4) x4 = 0 ∧
+      deriv (deriv (mm4RHS v4)) x4 ≠ 0 ∧ deriv (fun s => mm4RHS s x4) v4 = 1) := by
   have hroots : ∀ x : ℝ, 0 < x → (mm4RHS 5 x = 0 ↔ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5) := by
     intro x hx
     rw [mm4RHS_five_factor hx]
@@ -700,22 +924,59 @@ theorem mm_1species_m4_tristable_5_and_folds :
     rw [(hasDerivAt_mm4RHS 5 (by norm_num)).deriv]; norm_num
   have hd5 : deriv (mm4RHS 5) 5 = -1 / 126 := by
     rw [(hasDerivAt_mm4RHS 5 (by norm_num)).deriv]; norm_num
-  -- Helper producing an exact fold in `(a, b) ⊆ [1, 5]` by Rolle's theorem:
-  have mkFold : ∀ a b : ℝ, 1 ≤ a → a < b → b ≤ 5 →
-      mm4RHS 5 a = 0 → mm4RHS 5 b = 0 →
-      ∃ x v, a < x ∧ x < b ∧ 0 < v ∧ mm4RHS v x = 0 ∧ deriv (mm4RHS v) x = 0 := by
-    intro a b ha1 hab hb5 hfa hfb
-    have hcont : ContinuousOn (mm4RHS 5) (Set.Icc a b) := fun x hx =>
-      (hasDerivAt_mm4RHS 5 (by linarith [hx.1])).continuousAt.continuousWithinAt
-    rcases exists_deriv_eq_zero hab hcont (by rw [hfa, hfb]) with ⟨x, ⟨hax, hxb⟩, hdx⟩
+  -- Helper producing a certified nondegenerate 1D saddle-node fold in `[a, b] ⊆ (L, R) ⊆ [1, 5]`:
+  let g1 : ℝ → ℝ := fun y =>
+    -1 - 120 / (1 + y) ^ 2 + 1260 / (2 + y) ^ 2 - 3360 / (3 + y) ^ 2 + 2520 / (4 + y) ^ 2
+  let g2 : ℝ → ℝ := fun y =>
+    240 / (1 + y) ^ 3 - 2520 / (2 + y) ^ 3 + 6720 / (3 + y) ^ 3 - 5040 / (4 + y) ^ 3
+  have mkFold : ∀ L R a b : ℝ, 1 ≤ L → L < a → a < b → b < R → R ≤ 5 →
+      ((g1 a < 0 ∧ 0 < g1 b) ∨ (0 < g1 a ∧ g1 b < 0)) →
+      (0 < 240 / (1 + b) ^ 3 - 2520 / (2 + a) ^ 3 + 6720 / (3 + b) ^ 3 - 5040 / (4 + a) ^ 3 ∨
+       240 / (1 + a) ^ 3 - 2520 / (2 + b) ^ 3 + 6720 / (3 + a) ^ 3 - 5040 / (4 + b) ^ 3 < 0) →
+      ∃ x v, L < x ∧ x < R ∧ 0 < v ∧ mm4RHS v x = 0 ∧ deriv (mm4RHS v) x = 0 ∧
+        deriv (deriv (mm4RHS v)) x ≠ 0 ∧ deriv (fun s => mm4RHS s x) v = 1 := by
+    intro L R a b hL1 hLa hab hbR hR5 hsign hd2_bound
+    have hcont : ContinuousOn g1 (Set.Icc a b) := fun y hy =>
+      (hasDerivAt_mm4RHS_deriv (by linarith [hy.1])).continuousAt.continuousWithinAt
+    have hex : ∃ x ∈ Set.Icc a b, g1 x = 0 := by
+      rcases hsign with ⟨ha_neg, hb_pos⟩ | ⟨ha_pos, hb_neg⟩
+      · exact intermediate_value_Icc (le_of_lt hab) hcont ⟨le_of_lt ha_neg, le_of_lt hb_pos⟩
+      · exact intermediate_value_Icc' (le_of_lt hab) hcont ⟨le_of_lt hb_neg, le_of_lt ha_pos⟩
+    rcases hex with ⟨x, ⟨hax, hxb⟩, hg1x⟩
     have hx_pos : 0 < x := by linarith
     let v : ℝ := 5 - mm4RHS 5 x
     have hv_eq : mm4RHS v x = 0 := by
       dsimp only [v, mm4RHS]; ring
+    have hv_deriv_fn : deriv (mm4RHS v) =ᶠ[nhds x] g1 := by
+      filter_upwards [lt_mem_nhds hx_pos] with y hy
+      exact (hasDerivAt_mm4RHS v hy).deriv
     have hv_deriv : deriv (mm4RHS v) x = 0 := by
-      rw [(hasDerivAt_mm4RHS v hx_pos).deriv]
-      rw [(hasDerivAt_mm4RHS 5 hx_pos).deriv] at hdx
-      exact hdx
+      rw [hv_deriv_fn.eq_of_nhds, hg1x]
+    have hv_d2 : deriv (deriv (mm4RHS v)) x = g2 x := by
+      rw [hv_deriv_fn.deriv_eq, (hasDerivAt_mm4RHS_deriv hx_pos).deriv]
+    have hinv3_mono : ∀ (K u w : ℝ), 0 < K → 0 < u → u ≤ w → 1 / (K + w) ^ 3 ≤ 1 / (K + u) ^ 3 := by
+      intro K u w hK hu huw
+      have h1 : 0 < K + u := by linarith
+      have h2 : K + u ≤ K + w := by linarith
+      have h3 : (K + u) ^ 3 ≤ (K + w) ^ 3 := pow_le_pow_left₀ (le_of_lt h1) h2 3
+      exact one_div_le_one_div_of_le (pow_pos h1 3) h3
+    have hd2_ne : deriv (deriv (mm4RHS v)) x ≠ 0 := by
+      rw [hv_d2]
+      have h1a := hinv3_mono 1 a x (by norm_num) (by linarith) hax
+      have h1b := hinv3_mono 1 x b (by norm_num) hx_pos hxb
+      have h2a := hinv3_mono 2 a x (by norm_num) (by linarith) hax
+      have h2b := hinv3_mono 2 x b (by norm_num) hx_pos hxb
+      have h3a := hinv3_mono 3 a x (by norm_num) (by linarith) hax
+      have h3b := hinv3_mono 3 x b (by norm_num) hx_pos hxb
+      have h4a := hinv3_mono 4 a x (by norm_num) (by linarith) hax
+      have h4b := hinv3_mono 4 x b (by norm_num) hx_pos hxb
+      have hlo : 240 / (1 + b) ^ 3 - 2520 / (2 + a) ^ 3 + 6720 / (3 + b) ^ 3 - 5040 / (4 + a) ^ 3 ≤ g2 x := by
+        dsimp only [g2]; simp only [div_eq_mul_inv, one_mul] at *; linarith
+      have hhi : g2 x ≤ 240 / (1 + a) ^ 3 - 2520 / (2 + b) ^ 3 + 6720 / (3 + a) ^ 3 - 5040 / (4 + b) ^ 3 := by
+        dsimp only [g2]; simp only [div_eq_mul_inv, one_mul] at *; linarith
+      rcases hd2_bound with hpos_lo | hneg_hi
+      · exact ne_of_gt (lt_of_lt_of_le hpos_lo hlo)
+      · exact ne_of_lt (lt_of_le_of_lt hhi hneg_hi)
     have hv_pos : 0 < v := by
       dsimp only [v]
       rw [mm4RHS_five_factor hx_pos]
@@ -747,16 +1008,17 @@ theorem mm_1species_m4_tristable_5_and_folds :
         rw [div_le_div_iff₀ (by linarith) (by norm_num)]
         nlinarith [hden_ge, hnum_bound]
       linarith
-    exact ⟨x, v, hax, hxb, hv_pos, hv_eq, hv_deriv⟩
+    exact ⟨x, v, by linarith, by linarith, hv_pos, hv_eq, hv_deriv, hd2_ne,
+      (hasDerivAt_mm4RHS_param x v).deriv⟩
   refine ⟨hroots, hd1, hd2, hd3, hd4, hd5,
-    mkFold 1 2 (by norm_num) (by norm_num) (by norm_num) ((hroots 1 (by norm_num)).mpr (Or.inl rfl))
-      ((hroots 2 (by norm_num)).mpr (Or.inr (Or.inl rfl))),
-    mkFold 2 3 (by norm_num) (by norm_num) (by norm_num) ((hroots 2 (by norm_num)).mpr (Or.inr (Or.inl rfl)))
-      ((hroots 3 (by norm_num)).mpr (Or.inr (Or.inr (Or.inl rfl)))),
-    mkFold 3 4 (by norm_num) (by norm_num) (by norm_num) ((hroots 3 (by norm_num)).mpr (Or.inr (Or.inr (Or.inl rfl))))
-      ((hroots 4 (by norm_num)).mpr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))),
-    mkFold 4 5 (by norm_num) (by norm_num) (by norm_num) ((hroots 4 (by norm_num)).mpr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))
-      ((hroots 5 (by norm_num)).mpr (Or.inr (Or.inr (Or.inr (Or.inr rfl)))))⟩
+    mkFold 1 2 (633 / 500) (1267 / 1000) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (Or.inl ⟨by dsimp [g1]; norm_num, by dsimp [g1]; norm_num⟩) (Or.inl (by norm_num)),
+    mkFold 2 3 (23683 / 10000) (5921 / 2500) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (Or.inr ⟨by dsimp [g1]; norm_num, by dsimp [g1]; norm_num⟩) (Or.inr (by norm_num)),
+    mkFold 3 4 (1387 / 400) (8669 / 2500) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (Or.inl ⟨by dsimp [g1]; norm_num, by dsimp [g1]; norm_num⟩) (Or.inl (by norm_num)),
+    mkFold 4 5 (2293 / 500) (4587 / 1000) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (Or.inr ⟨by dsimp [g1]; norm_num, by dsimp [g1]; norm_num⟩) (Or.inr (by norm_num))⟩
 
 /-! ### 4. Minimal integer 6-channel tetrastable witness (`{1, 2, 3, 4, 5, 6, 7}`) -/
 

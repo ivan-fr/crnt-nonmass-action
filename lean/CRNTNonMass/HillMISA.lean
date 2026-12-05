@@ -166,7 +166,13 @@ theorem misa_unique_for_h_le_1
       misa_ratio_step ha2 hb2 hK2 hh3_le hh4_pos hh4_le hy1 hy2 hx1 hx2 hy_lt heq1y heq2y
     linarith
 
-/-! ### 2. Universal cusp-to-positivity window for EVERY real `h > 1` -/
+/-! ### 2. Universal cusp-to-positivity window & full `h > 1` 2D multistationarity dichotomy -/
+
+/-- Symmetric 2-gene Hill MISA ODE vector field on `Fin 2 → ℝ`. -/
+noncomputable def misaRHS (h a b K : ℝ) (x : Fin 2 → ℝ) : Fin 2 → ℝ :=
+  fun i => match i with
+    | ⟨0, _⟩ => a * x 0 ^ h / (1 + x 0 ^ h) + b / (K ^ h + x 1 ^ h) - x 0
+    | ⟨1, _⟩ => a * x 1 ^ h / (1 + x 1 ^ h) + b / (K ^ h + x 0 ^ h) - x 1
 
 /-- Exact self-activation fold threshold `a_fold(h) = 4h / ((h+1)^(1+1/h) (h-1)^(1-1/h))`. -/
 noncomputable def aFold (h : ℝ) : ℝ :=
@@ -180,15 +186,18 @@ noncomputable def aZero (h : ℝ) : ℝ :=
 noncomputable def psiHill (h a x : ℝ) : ℝ :=
   x - a * x ^ h / (1 + x ^ h)
 
-/-- For EVERY real `h > 1`, `0 < aFold h < aZero h`, and for EVERY `a ∈ (aFold h, aZero h)`,
-    the self-activation curve `ψ_h(a, x)` is strictly positive on `(0, ∞)` and achieves
-    3 distinct positive solutions of `ψ_h(a, x) = c` for `c = ψ_h(a, x_inf) > 0`. -/
-theorem misa_cusp_window_all_h_gt_1 {h : ℝ} (hh : 1 < h) :
+/-- Core oscillation lemma for every real `h > 1` and `a ∈ (aFold h, aZero h)`:
+    yields `c > 0` and four ordered positive points `xLo < xm < xp < xHi` where
+    `psiHill h a` strictly alternates `< c`, `> c`, `< c`, `> c`. -/
+private lemma psiHill_oscillation_all_h_gt_1 {h : ℝ} (hh : 1 < h) :
     0 < aFold h ∧ aFold h < aZero h ∧
     ∀ a : ℝ, aFold h < a → a < aZero h →
       (∀ x : ℝ, 0 < x → 0 < psiHill h a x) ∧
-      ∃ c r1 r2 r3 : ℝ, 0 < c ∧ 0 < r1 ∧ r1 < r2 ∧ r2 < r3 ∧
-        psiHill h a r1 = c ∧ psiHill h a r2 = c ∧ psiHill h a r3 = c := by
+      ∃ c xLo xm x0 xp xHi : ℝ,
+        0 < c ∧ 0 < xLo ∧ xLo < xm ∧ xm < x0 ∧ x0 < xp ∧ xp < xHi ∧
+        psiHill h a xLo < c ∧ c < psiHill h a xm ∧ psiHill h a x0 = c ∧
+        psiHill h a xp < c ∧ c < psiHill h a xHi ∧
+        ContinuousOn (psiHill h a) (Set.Icc xLo xHi) := by
   have hh0 : 0 < h := by linarith
   have hh1 : 0 < h - 1 := by linarith
   have hhp : 0 < h + 1 := by linarith
@@ -409,20 +418,187 @@ theorem misa_cusp_window_all_h_gt_1 {h : ℝ} (hh : 1 < h) :
       rw [div_lt_iff₀ (by linarith : 0 < 1 + xHi ^ h)]; nlinarith
     have : c + a + 1 ≤ xHi := le_max_right _ _
     linarith
-  have hcont_right : ContinuousOn (psiHill h a) (Set.Icc (x0 + t) xHi) := fun x hx =>
-    (hpsi_deriv x (by linarith [hx.1])).continuousAt.continuousWithinAt
-  rcases intermediate_value_Icc (le_of_lt hxp_lt_xHi) hcont_right
-      ⟨le_of_lt hpos_t, le_of_lt hpsi_xHi⟩ with ⟨r3, ⟨hr3_lo, _⟩, hr3_eq⟩
-  have hr3_gt : x0 < r3 := lt_of_lt_of_le (by linarith) hr3_lo
-  exact ⟨c, r1, x0, r3, hc_pos, lt_of_lt_of_le hxLo_pos hr1_lo, hr1_lt, hr3_gt, hr1_eq, rfl, hr3_eq⟩
+  have hcont_all : ContinuousOn (psiHill h a) (Set.Icc xLo xHi) := fun x hx =>
+    (hpsi_deriv x (lt_of_lt_of_le hxLo_pos hx.1)).continuousAt.continuousWithinAt
+  exact ⟨c, xLo, x0 - t, x0, x0 + t, xHi, hc_pos, hxLo_pos, hxLo_lt_xm, by linarith, by linarith,
+    hxp_lt_xHi, hpsi_xLo, hneg_t, rfl, hpos_t, hpsi_xHi, hcont_all⟩
+
+/-- For EVERY real `h > 1`, `0 < aFold h < aZero h`, and for EVERY `a ∈ (aFold h, aZero h)`,
+    the self-activation curve `ψ_h(a, x)` is strictly positive on `(0, ∞)` and achieves
+    3 distinct positive solutions of `ψ_h(a, x) = c` for `c = ψ_h(a, x_inf) > 0`. -/
+theorem misa_cusp_window_all_h_gt_1 {h : ℝ} (hh : 1 < h) :
+    0 < aFold h ∧ aFold h < aZero h ∧
+    ∀ a : ℝ, aFold h < a → a < aZero h →
+      (∀ x : ℝ, 0 < x → 0 < psiHill h a x) ∧
+      ∃ c r1 r2 r3 : ℝ, 0 < c ∧ 0 < r1 ∧ r1 < r2 ∧ r2 < r3 ∧
+        psiHill h a r1 = c ∧ psiHill h a r2 = c ∧ psiHill h a r3 = c := by
+  rcases psiHill_oscillation_all_h_gt_1 hh with ⟨hAF_pos, hAF_lt, hwin⟩
+  refine ⟨hAF_pos, hAF_lt, fun a ha_lo ha_hi => ?_⟩
+  rcases hwin a ha_lo ha_hi with ⟨hpsi_pos, c, xLo, xm, x0, xp, xHi, hc_pos, hxLo_pos,
+    hxLo_xm, hxm_x0, hx0_xp, hxp_xHi, hlo, hxm, hx0, hxp, hhi, hcont⟩
+  refine ⟨hpsi_pos, ?_⟩
+  rcases intermediate_value_Icc (le_of_lt hxLo_xm)
+      (hcont.mono (Set.Icc_subset_Icc le_rfl (by linarith)))
+      ⟨le_of_lt hlo, le_of_lt hxm⟩ with ⟨r1, ⟨hr1_lo, hr1_hi⟩, hr1_eq⟩
+  rcases intermediate_value_Icc (le_of_lt hxp_xHi)
+      (hcont.mono (Set.Icc_subset_Icc (by linarith) le_rfl))
+      ⟨le_of_lt hxp, le_of_lt hhi⟩ with ⟨r3, ⟨hr3_lo, _⟩, hr3_eq⟩
+  exact ⟨c, r1, x0, r3, hc_pos, lt_of_lt_of_le hxLo_pos hr1_lo,
+    lt_of_le_of_lt hr1_hi hxm_x0, lt_of_lt_of_le hx0_xp hr3_lo, hr1_eq, hx0, hr3_eq⟩
+
+/-- Universal multistationarity for EVERY real Hill exponent `h > 1`: there exist strictly
+    positive parameters `(a, b, K)` such that the actual 2D Hill MISA ODE `misaRHS h a b K`
+    admits at least 3 pairwise-distinct strictly positive steady states. -/
+theorem misa_multistationary_all_h_gt_1 {h : ℝ} (hh : 1 < h) :
+    ∃ a b K : ℝ, 0 < a ∧ 0 < b ∧ 0 < K ∧
+      ∃ s1 s2 s3 : ℝ, 0 < s1 ∧ s1 < s2 ∧ s2 < s3 ∧
+        misaRHS h a b K ![s1, s1] = 0 ∧
+        misaRHS h a b K ![s2, s2] = 0 ∧
+        misaRHS h a b K ![s3, s3] = 0 := by
+  have hh0 : 0 < h := by linarith
+  rcases psiHill_oscillation_all_h_gt_1 hh with ⟨hAF_pos, hAF_lt, hwin⟩
+  let a : ℝ := (aFold h + aZero h) / 2
+  have ha_lo : aFold h < a := by dsimp [a]; linarith
+  have ha_hi : a < aZero h := by dsimp [a]; linarith
+  have ha_pos : 0 < a := lt_trans hAF_pos ha_lo
+  rcases hwin a ha_lo ha_hi with ⟨hpsi_pos, c, xLo, xm, x0, xp, xHi, hc_pos, hxLo_pos,
+    hxLo_xm, hxm_x0, hx0_xp, hxp_xHi, hlo, hxm, _, hxp, hhi, hcont⟩
+  have hxm_pos : 0 < xm := lt_trans hxLo_pos hxLo_xm
+  have hxp_pos : 0 < xp := by linarith
+  have hxHi_pos : 0 < xHi := lt_trans hxp_pos hxp_xHi
+  let m : ℝ := max (psiHill h a xLo) (psiHill h a xp)
+  have hm_pos : 0 < m := lt_of_lt_of_le (hpsi_pos xLo hxLo_pos) (le_max_left _ _)
+  have hm_lt_c : m < c := max_lt hlo hxp
+  have hcm_pos : 0 < c - m := by linarith
+  have hfac_pos : 0 < m / (c - m) + 1 := by positivity
+  let K : ℝ := (m / (c - m) + 1) ^ (1 / h) * xp
+  have hK_pos : 0 < K := mul_pos (Real.rpow_pos_of_pos hfac_pos _) hxp_pos
+  let b : ℝ := c * K ^ h
+  have hb_pos : 0 < b := mul_pos hc_pos (Real.rpow_pos_of_pos hK_pos h)
+  have hKh_eq : K ^ h = (m / (c - m) + 1) * xp ^ h := by
+    dsimp only [K]
+    rw [Real.mul_rpow (le_of_lt (Real.rpow_pos_of_pos hfac_pos _)) (le_of_lt hxp_pos),
+      ← Real.rpow_mul (le_of_lt hfac_pos), one_div_mul_cancel (ne_of_gt hh0), Real.rpow_one]
+  let H : ℝ → ℝ := fun x => b / (K ^ h + x ^ h) - psiHill h a x
+  have hgt_m : m < c * K ^ h / (K ^ h + xp ^ h) := by
+    have hxph : 0 < xp ^ h := Real.rpow_pos_of_pos hxp_pos h
+    have hden_pos : 0 < K ^ h + xp ^ h := add_pos (Real.rpow_pos_of_pos hK_pos h) hxph
+    rw [lt_div_iff₀ hden_pos, hKh_eq]
+    have h1 : m * ((m / (c - m) + 1) * xp ^ h + xp ^ h) =
+        (m * (2 * c - m) / (c - m)) * xp ^ h := by
+      field_simp [ne_of_gt hcm_pos]; ring
+    have h2 : c * ((m / (c - m) + 1) * xp ^ h) =
+        (c ^ 2 / (c - m)) * xp ^ h := by
+      field_simp [ne_of_gt hcm_pos]; ring
+    rw [h1, h2]
+    have hsq : m * (2 * c - m) < c ^ 2 := by nlinarith
+    exact mul_lt_mul_of_pos_right (div_lt_div_of_pos_right hsq hcm_pos) hxph
+  have hH_xp : 0 < H xp := by
+    dsimp only [H, b]
+    have hle_m : psiHill h a xp ≤ m := le_max_right _ _
+    linarith
+  have hH_xLo : 0 < H xLo := by
+    dsimp only [H, b]
+    have hxLoh_lt : xLo ^ h < xp ^ h :=
+      Real.rpow_lt_rpow (le_of_lt hxLo_pos) (by linarith) hh0
+    have hdenLo : 0 < K ^ h + xLo ^ h :=
+      add_pos (Real.rpow_pos_of_pos hK_pos h) (Real.rpow_pos_of_pos hxLo_pos h)
+    have hfrac : c * K ^ h / (K ^ h + xp ^ h) < c * K ^ h / (K ^ h + xLo ^ h) :=
+      div_lt_div_of_pos_left hb_pos hdenLo (by linarith)
+    have hle_m : psiHill h a xLo ≤ m := le_max_left _ _
+    linarith
+  have hH_xm : H xm < 0 := by
+    dsimp only [H, b]
+    have hKh_pos : 0 < K ^ h := Real.rpow_pos_of_pos hK_pos h
+    have hxmh_pos : 0 < xm ^ h := Real.rpow_pos_of_pos hxm_pos h
+    have hfrac_lt : c * K ^ h / (K ^ h + xm ^ h) < c := by
+      rw [div_lt_iff₀ (by linarith : 0 < K ^ h + xm ^ h)]; nlinarith
+    linarith
+  have hH_xHi : H xHi < 0 := by
+    dsimp only [H, b]
+    have hKh_pos : 0 < K ^ h := Real.rpow_pos_of_pos hK_pos h
+    have hxHih_pos : 0 < xHi ^ h := Real.rpow_pos_of_pos hxHi_pos h
+    have hfrac_lt : c * K ^ h / (K ^ h + xHi ^ h) < c := by
+      rw [div_lt_iff₀ (by linarith : 0 < K ^ h + xHi ^ h)]; nlinarith
+    linarith
+  have hcontH : ContinuousOn H (Set.Icc xLo xHi) := by
+    intro x hx
+    have hx_pos : 0 < x := lt_of_lt_of_le hxLo_pos hx.1
+    have hden : K ^ h + x ^ h ≠ 0 := by
+      have := Real.rpow_pos_of_pos hK_pos h
+      have := Real.rpow_pos_of_pos hx_pos h
+      linarith
+    have hpow : ContinuousAt (fun t : ℝ => t ^ h) x :=
+      (Real.hasDerivAt_rpow_const (Or.inl (ne_of_gt hx_pos))).continuousAt
+    have hfrac : ContinuousAt (fun t : ℝ => b / (K ^ h + t ^ h)) x :=
+      continuousAt_const.div (continuousAt_const.add hpow) hden
+    exact hfrac.continuousWithinAt.sub (hcont x hx)
+  rcases intermediate_value_Icc' (le_of_lt hxLo_xm)
+      (hcontH.mono (Set.Icc_subset_Icc le_rfl (by linarith)))
+      ⟨le_of_lt hH_xm, le_of_lt hH_xLo⟩ with ⟨s1, ⟨hs1_lo, hs1_hi⟩, hs1_eq⟩
+  rcases intermediate_value_Icc (by linarith : xm ≤ xp)
+      (hcontH.mono (Set.Icc_subset_Icc (le_of_lt hxLo_xm) (le_of_lt hxp_xHi)))
+      ⟨le_of_lt hH_xm, le_of_lt hH_xp⟩ with ⟨s2, ⟨hs2_lo, hs2_hi⟩, hs2_eq⟩
+  rcases intermediate_value_Icc' (le_of_lt hxp_xHi)
+      (hcontH.mono (Set.Icc_subset_Icc (by linarith) le_rfl))
+      ⟨le_of_lt hH_xHi, le_of_lt hH_xp⟩ with ⟨s3, ⟨hs3_lo, _⟩, hs3_eq⟩
+  have hs1_lt_s2 : s1 < s2 := by
+    have hne : s1 ≠ xm := fun h => by rw [h] at hs1_eq; linarith
+    exact lt_of_lt_of_le (lt_of_le_of_ne hs1_hi hne) hs2_lo
+  have hs2_lt_s3 : s2 < s3 := by
+    have hne : s2 ≠ xp := fun h => by rw [h] at hs2_eq; linarith
+    exact lt_of_lt_of_le (lt_of_le_of_ne hs2_hi hne) hs3_lo
+  have hRHS_of_H : ∀ s : ℝ, H s = 0 → misaRHS h a b K ![s, s] = 0 := by
+    intro s hHs
+    ext i
+    fin_cases i
+    · change a * s ^ h / (1 + s ^ h) + b / (K ^ h + s ^ h) - s = 0
+      dsimp only [H, psiHill] at hHs; linarith
+    · change a * s ^ h / (1 + s ^ h) + b / (K ^ h + s ^ h) - s = 0
+      dsimp only [H, psiHill] at hHs; linarith
+  exact ⟨a, b, K, ha_pos, hb_pos, hK_pos, s1, s2, s3,
+    lt_of_lt_of_le hxLo_pos hs1_lo, hs1_lt_s2, hs2_lt_s3,
+    hRHS_of_H s1 hs1_eq, hRHS_of_H s2 hs2_eq, hRHS_of_H s3 hs3_eq⟩
+
+/-- Sharp all-exponent if-and-only-if dichotomy at `h = 1` for the 2-gene Hill MISA ODE:
+    for any real exponent `h > 0`, `misaRHS h a b K` admits multiple distinct positive
+    steady states for some `(a, b, K) ∈ ℝ_{>0}^3` if and only if `h > 1`. -/
+theorem misa_sharp_dichotomy_h_eq_1 {h : ℝ} (hh : 0 < h) :
+    (∃ a b K : ℝ, 0 < a ∧ 0 < b ∧ 0 < K ∧
+      ∃ x y : Fin 2 → ℝ, (∀ i, 0 < x i) ∧ (∀ i, 0 < y i) ∧ x ≠ y ∧
+        misaRHS h a b K x = 0 ∧ misaRHS h a b K y = 0) ↔ 1 < h := by
+  constructor
+  · rintro ⟨a, b, K, ha, hb, hK, x, y, hx, hy, hne, hrx, hry⟩
+    by_contra hle
+    push Not at hle
+    have hKh : 0 < K ^ h := Real.rpow_pos_of_pos hK h
+    have hs1 : misaAsymRHS a a b b (K ^ h) (K ^ h) 1 1 h h h h (x 0) (x 1) = (0, 0) := by
+      have h0 := congrFun hrx 0
+      have h1 := congrFun hrx 1
+      ext <;> dsimp [misaAsymRHS] <;> simp only [one_mul]
+      · exact h0
+      · exact h1
+    have hs2 : misaAsymRHS a a b b (K ^ h) (K ^ h) 1 1 h h h h (y 0) (y 1) = (0, 0) := by
+      have h0 := congrFun hry 0
+      have h1 := congrFun hry 1
+      ext <;> dsimp [misaAsymRHS] <;> simp only [one_mul]
+      · exact h0
+      · exact h1
+    have ⟨heq0, heq1⟩ := misa_unique_for_h_le_1 ha ha hb hb hKh hKh hle hh hle hle hh hle
+      (hx 0) (hx 1) (hy 0) (hy 1) hs1 hs2
+    apply hne
+    ext i
+    fin_cases i
+    · exact heq0
+    · exact heq1
+  · intro hgt
+    rcases misa_multistationary_all_h_gt_1 hgt with ⟨a, b, K, ha, hb, hK, s1, s2, _, hs1, h12, _, hz1, hz2, _⟩
+    refine ⟨a, b, K, ha, hb, hK, ![s1, s1], ![s2, s2], ?_, ?_, ?_, hz1, hz2⟩
+    · intro i; fin_cases i <;> exact hs1
+    · intro i; fin_cases i <;> exact lt_trans hs1 h12
+    · intro heq; have := congrFun heq 0; simp at this; linarith
 
 /-! ### 3. Certified 9-equilibrium quadrastability at non-integer `h = 3/2` -/
-
-/-- Symmetric 2-gene Hill MISA ODE vector field on `Fin 2 → ℝ`. -/
-noncomputable def misaRHS (h a b K : ℝ) (x : Fin 2 → ℝ) : Fin 2 → ℝ :=
-  fun i => match i with
-    | ⟨0, _⟩ => a * x 0 ^ h / (1 + x 0 ^ h) + b / (K ^ h + x 1 ^ h) - x 0
-    | ⟨1, _⟩ => a * x 1 ^ h / (1 + x 1 ^ h) + b / (K ^ h + x 0 ^ h) - x 1
 
 /-- Exact rationalized coordinates `(u, v) = (√x, √y)` for `h = 3/2`, `(a, K) = (7/4, 4)`. -/
 noncomputable def misa32UV1 (b : ℝ) (p : ℝ × ℝ) : ℝ :=
@@ -1040,44 +1216,149 @@ private lemma misa32SymB_pos {u : ℝ} (hu : 0 < u) : 0 < misa32SymB u := by
   rw [hfac]
   exact mul_pos h1 (div_pos (mul_pos (sq_pos_of_pos hu) hpoly) h2)
 
-/-- Certified exact 2D fold bifurcations at non-integer Hill exponent `h = 3/2`, `(a, K) = (7/4, 4)`:
-    there exist 2 distinct symmetric fold bifurcations `(x_1*, b_1*)` and `(x_2*, b_2*)` with
-    `0 < x_1* < x_2*`, `0 < b_i*`, `misaRHS (3/2) (7/4) b_i* 4 ![x_i*, x_i*] = 0`, and
-    `det(fderivMatrix (misaRHS (3/2) (7/4) b_i* 4) ![x_i*, x_i*]) = 0`. -/
+/-- Exact derivative `λ_+'(u)` of the symmetric-branch tangent eigenvalue `misa32SymEig`. -/
+noncomputable def misa32SymEigDeriv (u : ℝ) : ℝ :=
+  (21 / 8 : ℝ) * (1 - 5 * u ^ 3) / (1 + u ^ 3) ^ 3 - 36 * u ^ 2 / (8 + u ^ 3) ^ 2 +
+    (21 / 8 : ℝ) * u ^ 3 * (32 + 9 * u ^ 3 - 2 * u ^ 6) / ((1 + u ^ 3) ^ 2 * (8 + u ^ 3) ^ 2)
+
+private lemma hasDerivAt_misa32SymEig {u : ℝ} (hu : 0 < u) :
+    HasDerivAt misa32SymEig (misa32SymEigDeriv u) u := by
+  have h1 : 1 + u ^ 3 ≠ 0 := by positivity
+  have h8 : 8 + u ^ 3 ≠ 0 := by positivity
+  let f : ℝ → ℝ := fun s =>
+    ((21 / 8 : ℝ) * s / (1 + s ^ 3) ^ 2 - 1) - (3 / 2 : ℝ) * s ^ 3 / (8 + s ^ 3) +
+      (21 / 8 : ℝ) * s ^ 4 / ((1 + s ^ 3) * (8 + s ^ 3))
+  have heq : misa32SymEig =ᶠ[nhds u] f := by
+    filter_upwards [lt_mem_nhds hu] with s hs
+    have hs1 : 1 + s ^ 3 ≠ 0 := by positivity
+    have hs8 : 8 + s ^ 3 ≠ 0 := by positivity
+    dsimp only [f]; unfold misa32SymEig misa32SymB
+    field_simp [hs1, hs8]; ring
+  have hp3 : HasDerivAt (fun s : ℝ => s ^ 3) (3 * u ^ 2) u := by simpa using hasDerivAt_pow 3 u
+  have hp4 : HasDerivAt (fun s : ℝ => s ^ 4) (4 * u ^ 3) u := by simpa using hasDerivAt_pow 4 u
+  have hd1 : HasDerivAt (fun s : ℝ => 1 + s ^ 3) (3 * u ^ 2) u := by simpa using hp3.const_add 1
+  have hd8 : HasDerivAt (fun s : ℝ => 8 + s ^ 3) (3 * u ^ 2) u := by simpa using hp3.const_add 8
+  have hd1sq : HasDerivAt (fun s : ℝ => (1 + s ^ 3) ^ 2) (2 * (1 + u ^ 3) * (3 * u ^ 2)) u := by
+    simpa [pow_one, mul_assoc] using hd1.pow 2
+  have ht1 : HasDerivAt (fun s : ℝ => (21 / 8 : ℝ) * s / (1 + s ^ 3) ^ 2 - 1)
+      ((21 / 8 : ℝ) * (1 - 5 * u ^ 3) / (1 + u ^ 3) ^ 3) u := by
+    have hq := (((hasDerivAt_id u).const_mul (21 / 8 : ℝ)).div hd1sq (pow_ne_zero 2 h1)).sub_const 1
+    exact hq.congr_deriv (by simp only [id_eq]; field_simp [h1]; ring)
+  have ht2 : HasDerivAt (fun s : ℝ => (3 / 2 : ℝ) * s ^ 3 / (8 + s ^ 3))
+      (36 * u ^ 2 / (8 + u ^ 3) ^ 2) u := by
+    have hq := (hp3.const_mul (3 / 2 : ℝ)).div hd8 h8
+    exact hq.congr_deriv (by field_simp [h8]; ring)
+  have ht3 : HasDerivAt (fun s : ℝ => (21 / 8 : ℝ) * s ^ 4 / ((1 + s ^ 3) * (8 + s ^ 3)))
+      ((21 / 8 : ℝ) * u ^ 3 * (32 + 9 * u ^ 3 - 2 * u ^ 6) / ((1 + u ^ 3) ^ 2 * (8 + u ^ 3) ^ 2)) u := by
+    have hq := (hp4.const_mul (21 / 8 : ℝ)).div (hd1.mul hd8) (mul_ne_zero h1 h8)
+    exact hq.congr_deriv (by field_simp [h1, h8]; ring)
+  exact ((ht1.sub ht2).add ht3).congr_of_eventuallyEq heq
+
+def misa32SymEigDerivIv (U : QIv) : QIv :=
+  let u2 := QIv.mul U U
+  let u3 := QIv.mul u2 U
+  let u6 := QIv.mul u3 u3
+  let d1 := QIv.add (QIv.const 1) u3
+  let d8 := QIv.add (QIv.const 8) u3
+  let d1_2 := QIv.mul d1 d1
+  let d1_3 := QIv.mul d1_2 d1
+  let d8_2 := QIv.mul d8 d8
+  let t1 := QIv.divPos (QIv.mul (QIv.const (21 / 8)) (QIv.sub (QIv.const 1) (QIv.mul (QIv.const 5) u3))) d1_3
+  let t2 := QIv.divPos (QIv.mul (QIv.const 36) u2) d8_2
+  let num3 := QIv.sub (QIv.add (QIv.const 32) (QIv.mul (QIv.const 9) u3)) (QIv.mul (QIv.const 2) u6)
+  let t3 := QIv.divPos (QIv.mul (QIv.mul (QIv.const (21 / 8)) u3) num3) (QIv.mul d1_2 d8_2)
+  QIv.add (QIv.sub t1 t2) t3
+
+private lemma mem_misa32SymEigDeriv_iv {U : QIv} {u : ℝ} (hu : U.mem u)
+    (hd13 : 0 < (QIv.mul (QIv.mul (QIv.add (QIv.const 1) (QIv.mul (QIv.mul U U) U))
+      (QIv.add (QIv.const 1) (QIv.mul (QIv.mul U U) U)))
+      (QIv.add (QIv.const 1) (QIv.mul (QIv.mul U U) U))).lo)
+    (hd82 : 0 < (QIv.mul (QIv.add (QIv.const 8) (QIv.mul (QIv.mul U U) U))
+      (QIv.add (QIv.const 8) (QIv.mul (QIv.mul U U) U))).lo)
+    (hd12d82 : 0 < (QIv.mul
+      (QIv.mul (QIv.add (QIv.const 1) (QIv.mul (QIv.mul U U) U))
+        (QIv.add (QIv.const 1) (QIv.mul (QIv.mul U U) U)))
+      (QIv.mul (QIv.add (QIv.const 8) (QIv.mul (QIv.mul U U) U))
+        (QIv.add (QIv.const 8) (QIv.mul (QIv.mul U U) U)))).lo) :
+    (misa32SymEigDerivIv U).mem (misa32SymEigDeriv u) := by
+  have hu2 : (QIv.mul U U).mem (u ^ 2) := by simpa [sq] using QIv.mem_mul hu hu
+  have hu3 : (QIv.mul (QIv.mul U U) U).mem (u ^ 3) := by simpa [pow_succ, sq] using QIv.mem_mul hu2 hu
+  have hu6 : (QIv.mul (QIv.mul (QIv.mul U U) U) (QIv.mul (QIv.mul U U) U)).mem (u ^ 6) := by
+    have h := QIv.mem_mul hu3 hu3
+    rwa [show u ^ 3 * u ^ 3 = u ^ 6 by ring] at h
+  have hd1 := QIv.mem_add (QIv.mem_const 1) hu3
+  have hd8 := QIv.mem_add (QIv.mem_const 8) hu3
+  have hd1_2 : (QIv.mul _ _).mem ((1 + u ^ 3) ^ 2) := by simpa [sq] using QIv.mem_mul hd1 hd1
+  have hd1_3 : (QIv.mul _ _).mem ((1 + u ^ 3) ^ 3) := by
+    have h := QIv.mem_mul hd1_2 hd1
+    rwa [show (1 + u ^ 3) ^ 2 * (1 + u ^ 3) = (1 + u ^ 3) ^ 3 by ring] at h
+  have hd8_2 : (QIv.mul _ _).mem ((8 + u ^ 3) ^ 2) := by simpa [sq] using QIv.mem_mul hd8 hd8
+  have ht1 := QIv.mem_divPos (QIv.mem_mul (QIv.mem_const (21 / 8))
+    (QIv.mem_sub (QIv.mem_const 1) (QIv.mem_mul (QIv.mem_const 5) hu3))) hd1_3 hd13
+  have ht2 := QIv.mem_divPos (QIv.mem_mul (QIv.mem_const 36) hu2) hd8_2 hd82
+  have hnum3 := QIv.mem_sub (QIv.mem_add (QIv.mem_const 32) (QIv.mem_mul (QIv.mem_const 9) hu3))
+    (QIv.mem_mul (QIv.mem_const 2) hu6)
+  have ht3 := QIv.mem_divPos (QIv.mem_mul (QIv.mem_mul (QIv.mem_const (21 / 8)) hu3) hnum3)
+    (QIv.mem_mul hd1_2 hd8_2) hd12d82
+  simpa [misa32SymEigDerivIv, misa32SymEigDeriv] using QIv.mem_add (QIv.mem_sub ht1 ht2) ht3
+
+def checkMisaFoldNondeg (lo hi : ℚ) (pos : Bool) : Bool :=
+  let U : QIv := ⟨lo, hi⟩
+  let u3 := QIv.mul (QIv.mul U U) U
+  let d1 := QIv.add (QIv.const 1) u3
+  let d8 := QIv.add (QIv.const 8) u3
+  let d1_2 := QIv.mul d1 d1
+  let d1_3 := QIv.mul d1_2 d1
+  let d8_2 := QIv.mul d8 d8
+  let de := misa32SymEigDerivIv U
+  decide (0 < d1_3.lo ∧ 0 < d8_2.lo ∧ 0 < (QIv.mul d1_2 d8_2).lo) &&
+    (if pos then decide (0 < de.lo) else decide (de.hi < 0))
+
+private lemma cert_misa_F1_nondeg : checkMisaFoldNondeg (23 / 50) (47 / 100) true = true := by decide +kernel
+private lemma cert_misa_F2_nondeg : checkMisaFoldNondeg (71 / 100) (18 / 25) false = true := by decide +kernel
+
+/-- Certified nondegenerate 2D saddle-node (fold) bifurcations at non-integer Hill exponent
+    `h = 3/2`, `(a, K) = (7/4, 4)`: there exist 2 distinct symmetric folds `(x_i*, b_i*)`
+    (`x_i* = u_i*^2`) satisfying equilibrium (`f = 0`), simple zero eigenvalue (`det J = 0`
+    and `tr J > 0`, so the transverse eigenvalue is strictly positive), quadratic nondegeneracy
+    along the symmetric branch (`deriv misa32SymEig u_i* ≠ 0`), and parameter transversality
+    (`∂_b f_0 = ∂_b f_1 > 0`). -/
 theorem misa_h32_certified_folds :
-    ∃ x1 b1 x2 b2 : ℝ,
-      0 < x1 ∧ x1 < x2 ∧ 0 < b1 ∧ 0 < b2 ∧
-      misaRHS (3 / 2) (7 / 4) b1 4 ![x1, x1] = 0 ∧
-      (fderivMatrix (misaRHS (3 / 2) (7 / 4) b1 4) ![x1, x1]).det = 0 ∧
-      misaRHS (3 / 2) (7 / 4) b2 4 ![x2, x2] = 0 ∧
-      (fderivMatrix (misaRHS (3 / 2) (7 / 4) b2 4) ![x2, x2]).det = 0 := by
-  have hcont : ContinuousOn misa32SymEig (Set.Icc (3 / 10 : ℝ) (17 / 20)) := by
-    intro u hu
-    have hu0 : 0 < u := by linarith [hu.1]
-    have h1 : 1 + u ^ 3 ≠ 0 := by positivity
-    have h8 : 8 + u ^ 3 ≠ 0 := by positivity
-    unfold misa32SymEig misa32SymB
-    fun_prop (disch := positivity)
-  have hv_30 : misa32SymEig (3 / 10) < 0 := by unfold misa32SymEig misa32SymB; norm_num
-  have hv_50 : 0 < misa32SymEig (1 / 2) := by unfold misa32SymEig misa32SymB; norm_num
-  have hv_85 : misa32SymEig (17 / 20) < 0 := by unfold misa32SymEig misa32SymB; norm_num
-  rcases intermediate_value_Icc (by norm_num : (3 / 10 : ℝ) ≤ 1 / 2)
+    ∃ u1 b1 u2 b2 : ℝ,
+      0 < u1 ∧ u1 < u2 ∧ 0 < b1 ∧ 0 < b2 ∧
+      misaRHS (3 / 2) (7 / 4) b1 4 ![u1 ^ 2, u1 ^ 2] = 0 ∧
+      (fderivMatrix (misaRHS (3 / 2) (7 / 4) b1 4) ![u1 ^ 2, u1 ^ 2]).det = 0 ∧
+      0 < tr2 (fderivMatrix (misaRHS (3 / 2) (7 / 4) b1 4) ![u1 ^ 2, u1 ^ 2]) ∧
+      deriv misa32SymEig u1 ≠ 0 ∧
+      0 < deriv (fun b => misaRHS (3 / 2) (7 / 4) b 4 ![u1 ^ 2, u1 ^ 2] 0) b1 ∧
+      misaRHS (3 / 2) (7 / 4) b2 4 ![u2 ^ 2, u2 ^ 2] = 0 ∧
+      (fderivMatrix (misaRHS (3 / 2) (7 / 4) b2 4) ![u2 ^ 2, u2 ^ 2]).det = 0 ∧
+      0 < tr2 (fderivMatrix (misaRHS (3 / 2) (7 / 4) b2 4) ![u2 ^ 2, u2 ^ 2]) ∧
+      deriv misa32SymEig u2 ≠ 0 ∧
+      0 < deriv (fun b => misaRHS (3 / 2) (7 / 4) b 4 ![u2 ^ 2, u2 ^ 2] 0) b2 := by
+  have hcont : ContinuousOn misa32SymEig (Set.Icc (23 / 50 : ℝ) (18 / 25)) := fun u hu =>
+    (hasDerivAt_misa32SymEig (by linarith [hu.1])).continuousAt.continuousWithinAt
+  have hv1_lo : misa32SymEig (23 / 50) < 0 := by unfold misa32SymEig misa32SymB; norm_num
+  have hv1_hi : 0 < misa32SymEig (47 / 100) := by unfold misa32SymEig misa32SymB; norm_num
+  have hv2_lo : 0 < misa32SymEig (71 / 100) := by unfold misa32SymEig misa32SymB; norm_num
+  have hv2_hi : misa32SymEig (18 / 25) < 0 := by unfold misa32SymEig misa32SymB; norm_num
+  rcases intermediate_value_Icc (by norm_num : (23 / 50 : ℝ) ≤ 47 / 100)
       (hcont.mono (Set.Icc_subset_Icc_right (by norm_num)))
-      ⟨le_of_lt hv_30, le_of_lt hv_50⟩ with ⟨u1, ⟨hu1_lo, hu1_hi⟩, heig1⟩
-  rcases intermediate_value_Icc' (by norm_num : (1 / 2 : ℝ) ≤ 17 / 20)
+      ⟨le_of_lt hv1_lo, le_of_lt hv1_hi⟩ with ⟨u1, ⟨hu1_lo, hu1_hi⟩, heig1⟩
+  rcases intermediate_value_Icc' (by norm_num : (71 / 100 : ℝ) ≤ 18 / 25)
       (hcont.mono (Set.Icc_subset_Icc_left (by norm_num)))
-      ⟨le_of_lt hv_85, le_of_lt hv_50⟩ with ⟨u2, ⟨hu2_lo, hu2_hi⟩, heig2⟩
+      ⟨le_of_lt hv2_hi, le_of_lt hv2_lo⟩ with ⟨u2, ⟨hu2_lo, hu2_hi⟩, heig2⟩
   have hu1_pos : 0 < u1 := by linarith
   have hu2_pos : 0 < u2 := by linarith
-  have hu1_lt_u2 : u1 < u2 := by
-    have hne1 : u1 ≠ 1 / 2 := fun h => by rw [h] at heig1; linarith
-    exact lt_of_lt_of_le (lt_of_le_of_ne hu1_hi hne1) hu2_lo
+  have hu1_lt_u2 : u1 < u2 := by linarith
   have hfold_of : ∀ u : ℝ, 0 < u → misa32SymEig u = 0 →
       misaRHS (3 / 2) (7 / 4) (misa32SymB u) 4 ![u ^ 2, u ^ 2] = 0 ∧
-      (fderivMatrix (misaRHS (3 / 2) (7 / 4) (misa32SymB u) 4) ![u ^ 2, u ^ 2]).det = 0 := by
+      (fderivMatrix (misaRHS (3 / 2) (7 / 4) (misa32SymB u) 4) ![u ^ 2, u ^ 2]).det = 0 ∧
+      0 < tr2 (fderivMatrix (misaRHS (3 / 2) (7 / 4) (misa32SymB u) 4) ![u ^ 2, u ^ 2]) ∧
+      0 < deriv (fun b => misaRHS (3 / 2) (7 / 4) b 4 ![u ^ 2, u ^ 2] 0) (misa32SymB u) := by
     intro u hu heig
     have h8 : 8 + u ^ 3 ≠ 0 := by positivity
-    constructor
+    refine ⟨?_, ?_, ?_, ?_⟩
     · ext i
       have ⟨h0, h1⟩ := misaRHS_32_sq (b := misa32SymB u) hu hu
       fin_cases i
@@ -1097,10 +1378,51 @@ theorem misa_h32_certified_folds :
               (3 / 2 : ℝ) * misa32SymB u * u / (8 + u ^ 3) ^ 2) := by
         unfold misa32SymEig; ring
       rw [hfac, heig, zero_mul]
+    · rw [fderivMatrix_misa32_eq hu hu]
+      simp only [tr2, misa32JacXY, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
+        Matrix.head_cons]
+      have hj11 : (21 / 8 : ℝ) * u / (1 + u ^ 3) ^ 2 - 1 =
+          (3 / 2 : ℝ) * misa32SymB u * u / (8 + u ^ 3) ^ 2 := by
+        unfold misa32SymEig at heig; linarith
+      rw [hj11]
+      have hbpos := misa32SymB_pos hu
+      positivity
+    · have hparam : HasDerivAt (fun b => misaRHS (3 / 2) (7 / 4) b 4 ![u ^ 2, u ^ 2] 0)
+          (1 / (8 + u ^ 3)) (misa32SymB u) := by
+        have hfun : (fun b => misaRHS (3 / 2) (7 / 4) b 4 ![u ^ 2, u ^ 2] 0) =
+            fun b => ((7 / 4 : ℝ) * u ^ 3 / (1 + u ^ 3) - u ^ 2) + b * (1 / (8 + u ^ 3)) := by
+          ext b
+          rw [(misaRHS_32_sq (b := b) hu hu).1]
+          unfold misa32UV1; ring
+        rw [hfun]
+        have h := ((hasDerivAt_id (misa32SymB u)).mul_const (1 / (8 + u ^ 3))).const_add
+          ((7 / 4 : ℝ) * u ^ 3 / (1 + u ^ 3) - u ^ 2)
+        simpa using h
+      rw [hparam.deriv]
+      positivity
+  have hnondeg1 : deriv misa32SymEig u1 ≠ 0 := by
+    have hok := cert_misa_F1_nondeg
+    unfold checkMisaFoldNondeg at hok
+    simp only [Bool.and_eq_true, ↓reduceIte, decide_eq_true_eq] at hok
+    rcases hok with ⟨⟨hd13, hd82, hd1282⟩, hpos⟩
+    have hu1_mem : (⟨23 / 50, 47 / 100⟩ : QIv).mem u1 := ⟨by push_cast; exact hu1_lo, by push_cast; exact hu1_hi⟩
+    have hm := mem_misa32SymEigDeriv_iv hu1_mem hd13 hd82 hd1282
+    rw [(hasDerivAt_misa32SymEig hu1_pos).deriv]
+    exact ne_of_gt (QIv.pos_of_lo_pos hm hpos)
+  have hnondeg2 : deriv misa32SymEig u2 ≠ 0 := by
+    have hok := cert_misa_F2_nondeg
+    unfold checkMisaFoldNondeg at hok
+    simp only [Bool.and_eq_true, Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at hok
+    rcases hok with ⟨⟨hd13, hd82, hd1282⟩, hneg⟩
+    have hu2_mem : (⟨71 / 100, 18 / 25⟩ : QIv).mem u2 := ⟨by push_cast; exact hu2_lo, by push_cast; exact hu2_hi⟩
+    have hm := mem_misa32SymEigDeriv_iv hu2_mem hd13 hd82 hd1282
+    rw [(hasDerivAt_misa32SymEig hu2_pos).deriv]
+    exact ne_of_lt (QIv.neg_of_hi_neg hm hneg)
   have hf1 := hfold_of u1 hu1_pos heig1
   have hf2 := hfold_of u2 hu2_pos heig2
-  exact ⟨u1 ^ 2, misa32SymB u1, u2 ^ 2, misa32SymB u2,
-    sq_pos_of_pos hu1_pos, by nlinarith, misa32SymB_pos hu1_pos, misa32SymB_pos hu2_pos,
-    hf1.1, hf1.2, hf2.1, hf2.2⟩
+  exact ⟨u1, misa32SymB u1, u2, misa32SymB u2, hu1_pos, hu1_lt_u2,
+    misa32SymB_pos hu1_pos, misa32SymB_pos hu2_pos,
+    hf1.1, hf1.2.1, hf1.2.2.1, hnondeg1, hf1.2.2.2,
+    hf2.1, hf2.2.1, hf2.2.2.1, hnondeg2, hf2.2.2.2⟩
 
 end CRNTNonMass.HillMISA

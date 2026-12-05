@@ -205,7 +205,7 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
           ((hasDerivAt_pow 2 s).div_const 2)
         convert this using 1
         · ext x; simp
-        · norm_num; ring
+        · norm_num
       convert hd1.sub (hd_exp s) using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
@@ -250,7 +250,7 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
           ((hasDerivAt_pow 4 s).div_const 24)
         convert this using 1
         · ext x; simp
-        · norm_num; ring
+        · norm_num
       convert hd1.sub (hd_exp s) using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)

@@ -221,7 +221,7 @@ theorem misa_cusp_window_all_h_gt_1 {h : ℝ} (hh : 1 < h) :
         push_cast at hlog
         linarith
     have hq_pos : 0 < q h := by
-      have h1 := hq_strict (Set.left_mem_Ici) (le_of_lt hh) hh
+      have h1 := hq_strict (Set.mem_Ici.mpr le_rfl) (le_of_lt hh) hh
       have hq1 : q 1 = 0 := by dsimp [q]; norm_num
       linarith
     have hlog_lt : Real.log 4 < (1 + 1 / h) * Real.log (h + 1) := by
@@ -670,13 +670,16 @@ theorem misa_h32_box_cert {uc vc b11 b12 b21 b22 : ℚ} {kind : ℕ}
           (((21 / 4 : ℝ) * x0 ^ 2 / (1 + x0 ^ 3) ^ 2 - 2 * x0) * dx) 0 := by
       intro x0 dx hx0
       have hlin : HasDerivAt (fun t : ℝ => x0 + t * dx) dx 0 := by
-        simpa using (hasDerivAt_const (0 : ℝ) x0).add ((hasDerivAt_id (0 : ℝ)).mul_const dx)
+        simpa using ((hasDerivAt_id (0 : ℝ)).mul_const dx).const_add x0
+      have hx00 : x0 + (0 : ℝ) * dx = x0 := by ring
+      have hp3 : HasDerivAt (fun s : ℝ => s ^ 3) (3 * x0 ^ 2) (x0 + (0 : ℝ) * dx) := by
+        rw [hx00]; simpa using hasDerivAt_pow 3 x0
+      have hp2 : HasDerivAt (fun s : ℝ => s ^ 2) (2 * x0) (x0 + (0 : ℝ) * dx) := by
+        rw [hx00]; simpa using hasDerivAt_pow 2 x0
       have h3 : HasDerivAt (fun t : ℝ => (x0 + t * dx) ^ 3) (3 * x0 ^ 2 * dx) 0 := by
-        have := (hasDerivAt_pow 3 x0).comp (0 : ℝ) (by simpa using hlin)
-        convert this using 1; ring
+        convert hp3.comp (0 : ℝ) hlin using 1; ring
       have h2 : HasDerivAt (fun t : ℝ => (x0 + t * dx) ^ 2) (2 * x0 * dx) 0 := by
-        have := (hasDerivAt_pow 2 x0).comp (0 : ℝ) (by simpa using hlin)
-        convert this using 1; ring
+        convert hp2.comp (0 : ℝ) hlin using 1; ring
       have hden : 1 + (x0 + 0 * dx) ^ 3 ≠ 0 := by simp; positivity
       have hq := (h3.const_mul (7 / 4 : ℝ)).div (h3.const_add 1) hden
       convert hq.sub h2 using 1
@@ -687,10 +690,12 @@ theorem misa_h32_box_cert {uc vc b11 b12 b21 b22 : ℚ} {kind : ℕ}
           (-((6 / 5 : ℝ) * x0 ^ 2 / (8 + x0 ^ 3) ^ 2) * dx) 0 := by
       intro x0 dx hx0
       have hlin : HasDerivAt (fun t : ℝ => x0 + t * dx) dx 0 := by
-        simpa using (hasDerivAt_const (0 : ℝ) x0).add ((hasDerivAt_id (0 : ℝ)).mul_const dx)
+        simpa using ((hasDerivAt_id (0 : ℝ)).mul_const dx).const_add x0
+      have hx00 : x0 + (0 : ℝ) * dx = x0 := by ring
+      have hp3 : HasDerivAt (fun s : ℝ => s ^ 3) (3 * x0 ^ 2) (x0 + (0 : ℝ) * dx) := by
+        rw [hx00]; simpa using hasDerivAt_pow 3 x0
       have h3 : HasDerivAt (fun t : ℝ => (x0 + t * dx) ^ 3) (3 * x0 ^ 2 * dx) 0 := by
-        have := (hasDerivAt_pow 3 x0).comp (0 : ℝ) (by simpa using hlin)
-        convert this using 1; ring
+        convert hp3.comp (0 : ℝ) hlin using 1; ring
       have hden : 8 + (x0 + 0 * dx) ^ 3 ≠ 0 := by simp; positivity
       have hq := (hasDerivAt_const (0 : ℝ) (2 / 5 : ℝ)).div (h3.const_add 8) hden
       convert hq using 1

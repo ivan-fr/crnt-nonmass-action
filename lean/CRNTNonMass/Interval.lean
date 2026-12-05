@@ -3,7 +3,8 @@ import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 import Mathlib.LinearAlgebra.Matrix.ToLin
 import Mathlib.Analysis.Complex.Basic
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
-import Mathlib.Analysis.Calculus.MeanValue
+import Mathlib.Analysis.Calculus.Deriv.Pow
+import Mathlib.Analysis.Calculus.Deriv.MeanValue
 import Mathlib.Analysis.Calculus.FDeriv.Basic
 import Mathlib.Topology.Order.IntermediateValue
 import Mathlib.Topology.MetricSpace.Cauchy
@@ -38,20 +39,18 @@ lemma rdown_le (q : ℚ) : rdown q ≤ q := by
   unfold rdown
   have hden_pos : (0 : ℤ) < (q.den : ℤ) := Int.natCast_pos.mpr q.pos
   have hden_ne : (q.den : ℤ) ≠ 0 := ne_of_gt hden_pos
-  have hrem : 0 ≤ Int.emod (q.num * (qScale : ℤ)) (q.den : ℤ) :=
-    Int.emod_nonneg _ hden_ne
-  have hdiv : (q.den : ℤ) * Int.ediv (q.num * (qScale : ℤ)) (q.den : ℤ) ≤
-      q.num * (qScale : ℤ) := by
-    have h := Int.ediv_add_emod (q.num * (qScale : ℤ)) (q.den : ℤ)
-    linarith
-  have hdivQ : ((q.den : ℤ) : ℚ) * ((Int.ediv (q.num * (qScale : ℤ)) (q.den : ℤ) : ℤ) : ℚ) ≤
+  have hdiv : Int.ediv (q.num * (qScale : ℤ)) (q.den : ℤ) * (q.den : ℤ) ≤
+      q.num * (qScale : ℤ) :=
+    Int.ediv_mul_le (q.num * (qScale : ℤ)) hden_ne
+  have hdivQ : ((Int.ediv (q.num * (qScale : ℤ)) (q.den : ℤ) : ℤ) : ℚ) * (q.den : ℚ) ≤
       (q.num : ℚ) * (qScale : ℚ) := by
     exact_mod_cast hdiv
   have hS : (0 : ℚ) < (qScale : ℚ) := by unfold qScale; positivity
   have hD : (0 : ℚ) < (q.den : ℚ) := Nat.cast_pos.mpr q.pos
   rw [div_le_iff₀ hS]
   have hq : q * (q.den : ℚ) = (q.num : ℚ) := by
-    rw [← Rat.num_div_den q, div_mul_cancel₀ _ (ne_of_gt hD)]
+    conv_lhs => rw [← Rat.num_div_den q]
+    exact div_mul_cancel₀ _ (ne_of_gt hD)
   nlinarith
 
 lemma le_rup (q : ℚ) : q ≤ rup q := by
@@ -191,6 +190,11 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
   have h1 : ∀ t : ℝ, 0 ≤ t → 1 - t ≤ Real.exp (-t) := by
     intro t _
     linarith [Real.add_one_le_exp (-t)]
+  have hd_exp : ∀ s : ℝ, HasDerivAt (fun t : ℝ => Real.exp (-t)) (-Real.exp (-s)) s := by
+    intro s
+    have h := (hasDerivAt_neg s).exp
+    convert h using 1
+    ring
   have h2 : ∀ t : ℝ, 0 ≤ t → Real.exp (-t) ≤ 1 - t + t ^ 2 / 2 := by
     intro t ht
     let f : ℝ → ℝ := fun s => 1 - s + s ^ 2 / 2 - Real.exp (-s)
@@ -198,12 +202,9 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
       intro s _
       have hd1 : HasDerivAt (fun s : ℝ => 1 - s + s ^ 2 / 2) (-1 + s) s := by
         have := ((hasDerivAt_const s (1 : ℝ)).sub (hasDerivAt_id s)).add
-          (((hasDerivAt_pow 2 s).div_const 2))
+          ((hasDerivAt_pow 2 s).div_const 2)
         convert this using 1; ring
-      have hd2 : HasDerivAt (fun s : ℝ => Real.exp (-s)) (-Real.exp (-s)) s := by
-        have := (hasDerivAt_id s).neg.exp
-        convert this using 1; ring
-      convert hd1.sub hd2 using 1; ring
+      convert hd1.sub (hd_exp s) using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
         (fun s hs => (hf s hs).continuousAt.continuousWithinAt)
@@ -211,21 +212,18 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
         (fun s hs => by
           rw [(hf s (interior_subset hs)).deriv]
           linarith [h1 s (interior_subset hs)])
-    have h0 := hmono (Set.left_mem_Ici) ht ht
+    have h0 := hmono (Set.mem_Ici.mpr le_rfl) ht ht
     simp only [f] at h0; norm_num at h0; linarith
   have h3 : ∀ t : ℝ, 0 ≤ t → 1 - t + t ^ 2 / 2 - t ^ 3 / 6 ≤ Real.exp (-t) := by
     intro t ht
     let f : ℝ → ℝ := fun s => Real.exp (-s) - (1 - s + s ^ 2 / 2 - s ^ 3 / 6)
     have hf : ∀ s ∈ Set.Ici (0 : ℝ), HasDerivAt f (-Real.exp (-s) + 1 - s + s ^ 2 / 2) s := by
       intro s _
-      have hd1 : HasDerivAt (fun s : ℝ => Real.exp (-s)) (-Real.exp (-s)) s := by
-        have := (hasDerivAt_id s).neg.exp
-        convert this using 1; ring
       have hd2 : HasDerivAt (fun s : ℝ => 1 - s + s ^ 2 / 2 - s ^ 3 / 6) (-1 + s - s ^ 2 / 2) s := by
         have := (((hasDerivAt_const s (1 : ℝ)).sub (hasDerivAt_id s)).add
           ((hasDerivAt_pow 2 s).div_const 2)).sub ((hasDerivAt_pow 3 s).div_const 6)
         convert this using 1; ring
-      convert hd1.sub hd2 using 1; ring
+      convert (hd_exp s).sub hd2 using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
         (fun s hs => (hf s hs).continuousAt.continuousWithinAt)
@@ -233,7 +231,7 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
         (fun s hs => by
           rw [(hf s (interior_subset hs)).deriv]
           linarith [h2 s (interior_subset hs)])
-    have h0 := hmono (Set.left_mem_Ici) ht ht
+    have h0 := hmono (Set.mem_Ici.mpr le_rfl) ht ht
     simp only [f] at h0; norm_num at h0; linarith
   have h4 : ∀ t : ℝ, 0 ≤ t → Real.exp (-t) ≤ 1 - t + t ^ 2 / 2 - t ^ 3 / 6 + t ^ 4 / 24 := by
     intro t ht
@@ -247,10 +245,7 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
           ((hasDerivAt_pow 2 s).div_const 2)).sub ((hasDerivAt_pow 3 s).div_const 6)).add
           ((hasDerivAt_pow 4 s).div_const 24)
         convert this using 1; ring
-      have hd2 : HasDerivAt (fun s : ℝ => Real.exp (-s)) (-Real.exp (-s)) s := by
-        have := (hasDerivAt_id s).neg.exp
-        convert this using 1; ring
-      convert hd1.sub hd2 using 1; ring
+      convert hd1.sub (hd_exp s) using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
         (fun s hs => (hf s hs).continuousAt.continuousWithinAt)
@@ -258,7 +253,7 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
         (fun s hs => by
           rw [(hf s (interior_subset hs)).deriv]
           linarith [h3 s (interior_subset hs)])
-    have h0 := hmono (Set.left_mem_Ici) ht ht
+    have h0 := hmono (Set.mem_Ici.mpr le_rfl) ht ht
     simp only [f] at h0; norm_num at h0; linarith
   have h5 : ∀ t : ℝ, 0 ≤ t →
       1 - t + t ^ 2 / 2 - t ^ 3 / 6 + t ^ 4 / 24 - t ^ 5 / 120 ≤ Real.exp (-t) := by
@@ -268,9 +263,6 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
     have hf : ∀ s ∈ Set.Ici (0 : ℝ),
         HasDerivAt f ((1 - s + s ^ 2 / 2 - s ^ 3 / 6 + s ^ 4 / 24) - Real.exp (-s)) s := by
       intro s _
-      have hd1 : HasDerivAt (fun s : ℝ => Real.exp (-s)) (-Real.exp (-s)) s := by
-        have := (hasDerivAt_id s).neg.exp
-        convert this using 1; ring
       have hd2 : HasDerivAt
           (fun s : ℝ => 1 - s + s ^ 2 / 2 - s ^ 3 / 6 + s ^ 4 / 24 - s ^ 5 / 120)
           (-1 + s - s ^ 2 / 2 + s ^ 3 / 6 - s ^ 4 / 24) s := by
@@ -278,7 +270,7 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
           ((hasDerivAt_pow 2 s).div_const 2)).sub ((hasDerivAt_pow 3 s).div_const 6)).add
           ((hasDerivAt_pow 4 s).div_const 24)).sub ((hasDerivAt_pow 5 s).div_const 120)
         convert this using 1; ring
-      convert hd1.sub hd2 using 1; ring
+      convert (hd_exp s).sub hd2 using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
         (fun s hs => (hf s hs).continuousAt.continuousWithinAt)
@@ -286,7 +278,7 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
         (fun s hs => by
           rw [(hf s (interior_subset hs)).deriv]
           linarith [h4 s (interior_subset hs)])
-    have h0 := hmono (Set.left_mem_Ici) ht ht
+    have h0 := hmono (Set.mem_Ici.mpr le_rfl) ht ht
     simp only [f] at h0; norm_num at h0; linarith
   exact ⟨h5 y hy, h4 y hy⟩
 
@@ -360,20 +352,25 @@ lemma QIv.mem_expNeg (k : ℕ) {I : QIv} {x : ℝ} (hx : I.mem x) (hI : 0 ≤ I.
     have : (I.lo : ℝ) / (2 ^ k : ℕ) ≤ x / (2 ^ k : ℕ) :=
       div_le_div_of_nonneg_right hx.1 (le_of_lt hn_pos)
     linarith
+  let yHiQ : ℚ := I.hi / (2 ^ k : ℕ)
+  let yLoQ : ℚ := I.lo / (2 ^ k : ℕ)
+  let tLoQ : ℚ := 1 - yHiQ + yHiQ ^ 2 / 2 - yHiQ ^ 3 / 6 + yHiQ ^ 4 / 24 - yHiQ ^ 5 / 120
+  let tHiQ : ℚ := 1 - yLoQ + yLoQ ^ 2 / 2 - yLoQ ^ 3 / 6 + yLoQ ^ 4 / 24
   apply mem_squareLoop k (le_max_left 0 _)
   · rw [Rat.cast_max, Rat.cast_zero]
     apply max_le (le_of_lt (Real.exp_pos _))
-    have hr : (rdown _ : ℝ) ≤ ((1 - I.hi / (2 ^ k : ℕ) + (I.hi / (2 ^ k : ℕ)) ^ 2 / 2 -
-        (I.hi / (2 ^ k : ℕ)) ^ 3 / 6 + (I.hi / (2 ^ k : ℕ)) ^ 4 / 24 -
-        (I.hi / (2 ^ k : ℕ)) ^ 5 / 120 : ℚ) : ℝ) := by
-      exact_mod_cast rdown_le _
-    push_cast at hr
+    have hr : (rdown tLoQ : ℝ) ≤ (tLoQ : ℝ) := by exact_mod_cast rdown_le tLoQ
+    have htLoR : (tLoQ : ℝ) = 1 - (I.hi : ℝ) / (2 ^ k : ℕ) + ((I.hi : ℝ) / (2 ^ k : ℕ)) ^ 2 / 2 -
+        ((I.hi : ℝ) / (2 ^ k : ℕ)) ^ 3 / 6 + ((I.hi : ℝ) / (2 ^ k : ℕ)) ^ 4 / 24 -
+        ((I.hi : ℝ) / (2 ^ k : ℕ)) ^ 5 / 120 := by
+      dsimp only [tLoQ, yHiQ]; push_cast; rfl
+    rw [htLoR] at hr
     exact le_trans hr (le_trans hlo_taylor hmono_lo)
-  · have hr : ((1 - I.lo / (2 ^ k : ℕ) + (I.lo / (2 ^ k : ℕ)) ^ 2 / 2 -
-        (I.lo / (2 ^ k : ℕ)) ^ 3 / 6 + (I.lo / (2 ^ k : ℕ)) ^ 4 / 24 : ℚ) : ℝ) ≤
-        (rup _ : ℝ) := by
-      exact_mod_cast le_rup _
-    push_cast at hr
+  · have hr : (tHiQ : ℝ) ≤ (rup tHiQ : ℝ) := by exact_mod_cast le_rup tHiQ
+    have htHiR : (tHiQ : ℝ) = 1 - (I.lo : ℝ) / (2 ^ k : ℕ) + ((I.lo : ℝ) / (2 ^ k : ℕ)) ^ 2 / 2 -
+        ((I.lo : ℝ) / (2 ^ k : ℕ)) ^ 3 / 6 + ((I.lo : ℝ) / (2 ^ k : ℕ)) ^ 4 / 24 := by
+      dsimp only [tHiQ, yLoQ]; push_cast; rfl
+    rw [htHiR] at hr
     exact le_trans (le_trans hmono_hi hhi_taylor) hr
 
 /-! ### 3. Exact 2x2, 3x3, and 4x4 Routh-Hurwitz Stability and Instability Criteria -/
@@ -827,16 +824,19 @@ theorem krawczyk_2d_exists
       have hshift : ∀ s : ℝ, (γ t).1 + (s - t) * d.1 = (γ s).1 ∧
           (γ t).2 + (s - t) * d.2 = (γ s).2 := by
         intro s; simp [γ]; constructor <;> ring
+      have hsub : HasDerivAt (fun s : ℝ => s - t) 1 t := (hasDerivAt_id t).sub_const t
+      have hd1' : HasDerivAt (fun u : ℝ => f1 ((γ t).1 + u * d.1, (γ t).2 + u * d.2))
+          (j11 (γ t) * d.1 + j12 (γ t) * d.2) (t - t) := by
+        rw [sub_self]; exact hd1
+      have hd2' : HasDerivAt (fun u : ℝ => f2 ((γ t).1 + u * d.1, (γ t).2 + u * d.2))
+          (j21 (γ t) * d.1 + j22 (γ t) * d.2) (t - t) := by
+        rw [sub_self]; exact hd2
       have hc1 : HasDerivAt (fun s : ℝ => f1 ((γ t).1 + (s - t) * d.1, (γ t).2 + (s - t) * d.2))
           (j11 (γ t) * d.1 + j12 (γ t) * d.2) t := by
-        have hsub : HasDerivAt (fun s : ℝ => s - t) 1 t := (hasDerivAt_id t).sub_const t
-        have := hd1.comp t (by simpa using hsub)
-        simpa using this
+        simpa using hd1'.comp t hsub
       have hc2 : HasDerivAt (fun s : ℝ => f2 ((γ t).1 + (s - t) * d.1, (γ t).2 + (s - t) * d.2))
           (j21 (γ t) * d.1 + j22 (γ t) * d.2) t := by
-        have hsub : HasDerivAt (fun s : ℝ => s - t) 1 t := (hasDerivAt_id t).sub_const t
-        have := hd2.comp t (by simpa using hsub)
-        simpa using this
+        simpa using hd2'.comp t hsub
       refine ⟨?_, ?_⟩
       · convert hc1 using 1; ext s; rw [(hshift s).1, (hshift s).2]
       · convert hc2 using 1; ext s; rw [(hshift s).1, (hshift s).2]
@@ -848,7 +848,7 @@ theorem krawczyk_2d_exists
       intro t ht
       have ⟨hd1, hd2⟩ := hγ_deriv t ht
       have hlin : HasDerivAt (fun s => p.1 + s * d.1) d.1 t := by
-        simpa using (hasDerivAt_const t p.1).add ((hasDerivAt_id t).mul_const d.1)
+        simpa using ((hasDerivAt_id t).mul_const d.1).const_add p.1
       have hcomb := hlin.sub ((hd1.const_mul b11).add (hd2.const_mul b12))
       convert hcomb using 1; ring
     have hg2 : ∀ t ∈ Set.Icc (0 : ℝ) 1, HasDerivAt g2
@@ -857,7 +857,7 @@ theorem krawczyk_2d_exists
       intro t ht
       have ⟨hd1, hd2⟩ := hγ_deriv t ht
       have hlin : HasDerivAt (fun s => p.2 + s * d.2) d.2 t := by
-        simpa using (hasDerivAt_const t p.2).add ((hasDerivAt_id t).mul_const d.2)
+        simpa using ((hasDerivAt_id t).mul_const d.2).const_add p.2
       have hcomb := hlin.sub ((hd1.const_mul b21).add (hd2.const_mul b22))
       convert hcomb using 1; ring
     have hM1 : |g1 1 - g1 0| ≤ q * dist p' p := by
@@ -928,17 +928,20 @@ theorem krawczyk_2d_exists
   -- G maps S into S:
   have hc_mem : (uc, vc) ∈ S := by simp [S, box2D, le_of_lt hδ]
   have hGc_dist : dist (G (uc, vc)) (uc, vc) + q * δ ≤ δ := by
-    rw [Prod.dist_eq, Real.dist_eq, Real.dist_eq]
-    simp only [G, sub_sub_cancel_left, abs_neg]
-    exact max_le (by linarith [hstep0.1]) (by linarith [hstep0.2])
+    have hmax : dist (G (uc, vc)) (uc, vc) ≤ δ - q * δ := by
+      rw [Prod.dist_eq, Real.dist_eq, Real.dist_eq]
+      simp only [G, sub_sub_cancel_left, abs_neg]
+      exact max_le (by linarith [hstep0.1]) (by linarith [hstep0.2])
+    linarith
   have hG_maps : ∀ p ∈ S, G p ∈ S := by
     intro p hp
+    have hpS : p ∈ S := hp
     rw [show S = Metric.closedBall (uc, vc) δ from box2D_eq_closedBall uc vc δ] at hp ⊢
     rw [Metric.mem_closedBall] at hp ⊢
     calc dist (G p) (uc, vc)
         ≤ dist (G p) (G (uc, vc)) + dist (G (uc, vc)) (uc, vc) := dist_triangle _ _ _
       _ ≤ q * dist p (uc, vc) + dist (G (uc, vc)) (uc, vc) := by
-          linarith [hLip (uc, vc) hc_mem p (by rwa [box2D_eq_closedBall])]
+          linarith [hLip (uc, vc) hc_mem p hpS]
       _ ≤ q * δ + dist (G (uc, vc)) (uc, vc) := by gcongr
       _ ≤ δ := by linarith
   -- Iterate G from c = (uc, vc):
@@ -955,9 +958,9 @@ theorem krawczyk_2d_exists
     | succ k ih =>
       have h1 : seq (k + 1) = G (seq k) := Function.iterate_succ_apply' G k (uc, vc)
       have h2 : seq (k + 2) = G (seq (k + 1)) := Function.iterate_succ_apply' G (k + 1) (uc, vc)
-      rw [h2, h1, dist_comm]
-      calc dist (G (seq (k + 1))) (G (seq k))
-          ≤ q * dist (seq (k + 1)) (seq k) := hLip (seq k) (hseq_mem k) (seq (k + 1)) (hseq_mem (k + 1))
+      calc dist (seq (k + 1)) (seq (k + 2))
+          = dist (G (seq (k + 1))) (G (seq k)) := by rw [dist_comm, h2]; conv_rhs => rw [h1]
+        _ ≤ q * dist (seq (k + 1)) (seq k) := hLip (seq k) (hseq_mem k) (seq (k + 1)) (hseq_mem (k + 1))
         _ = q * dist (seq k) (seq (k + 1)) := by rw [dist_comm]
         _ ≤ q * (dist (seq 0) (seq 1) * q ^ k) := mul_le_mul_of_nonneg_left ih hq0
         _ = dist (seq 0) (seq 1) * q ^ (k + 1) := by ring

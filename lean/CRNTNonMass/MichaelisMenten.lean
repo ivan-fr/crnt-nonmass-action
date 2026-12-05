@@ -892,6 +892,40 @@ private def checkMM4Fold (L R a b : ℚ) (inc : Bool) : Bool :=
   if inc then decide (mm4g1Q a < 0 ∧ 0 < mm4g1Q b ∧ 0 < mm4g2LoQ a b)
   else decide (0 < mm4g1Q a ∧ mm4g1Q b < 0 ∧ mm4g2HiQ a b < 0)
 
+private lemma mm4_v_pos {x : ℝ} (h1 : 1 ≤ x) (h5 : x ≤ 5) : 0 < 5 - mm4RHS 5 x := by
+  have hx_pos : 0 < x := by linarith
+  rw [mm4RHS_five_factor hx_pos]
+  have hden_ge : (120 : ℝ) ≤ (1 + x) * (2 + x) * (3 + x) * (4 + x) := by
+    have ha : (2 : ℝ) ≤ 1 + x := by linarith
+    have hb : (3 : ℝ) ≤ 2 + x := by linarith
+    have hc : (4 : ℝ) ≤ 3 + x := by linarith
+    have hd : (5 : ℝ) ≤ 4 + x := by linarith
+    have hab : (6 : ℝ) ≤ (1 + x) * (2 + x) := by nlinarith
+    have hcd : (20 : ℝ) ≤ (3 + x) * (4 + x) := by nlinarith
+    nlinarith
+  have hnum_le : |(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)| ≤ 288 := by
+    have ha : |x - 1| ≤ 4 := abs_le.mpr ⟨by linarith, by linarith⟩
+    have hb : |x - 2| ≤ 3 := abs_le.mpr ⟨by linarith, by linarith⟩
+    have hc : |x - 3| ≤ 2 := abs_le.mpr ⟨by linarith, by linarith⟩
+    have hd : |x - 4| ≤ 3 := abs_le.mpr ⟨by linarith, by linarith⟩
+    have he : |x - 5| ≤ 4 := abs_le.mpr ⟨by linarith, by linarith⟩
+    rw [abs_mul, abs_mul, abs_mul, abs_mul]
+    have p12 : |x - 1| * |x - 2| ≤ 12 := by nlinarith [abs_nonneg (x - 1), abs_nonneg (x - 2)]
+    have p123 : |x - 1| * |x - 2| * |x - 3| ≤ 24 := by
+      nlinarith [abs_nonneg (x - 3), mul_nonneg (abs_nonneg (x - 1)) (abs_nonneg (x - 2))]
+    have p45 : |x - 4| * |x - 5| ≤ 12 := by nlinarith [abs_nonneg (x - 4), abs_nonneg (x - 5)]
+    nlinarith [mul_nonneg (abs_nonneg (x - 4)) (abs_nonneg (x - 5)),
+      mul_nonneg (mul_nonneg (abs_nonneg (x - 1)) (abs_nonneg (x - 2))) (abs_nonneg (x - 3))]
+  have hnum_bound : -((x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)) ≤ 288 := by
+    have := (abs_le.mp hnum_le).1; linarith
+  have hfrac_le : -((x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)) /
+      ((1 + x) * (2 + x) * (3 + x) * (4 + x)) ≤ 288 / 120 := by
+    rw [div_le_div_iff₀ (by linarith) (by norm_num)]
+    calc -((x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)) * 120
+        ≤ 288 * 120 := by linarith [hnum_bound]
+      _ ≤ 288 * ((1 + x) * (2 + x) * (3 + x) * (4 + x)) := by linarith [hden_ge]
+  linarith
+
 private lemma mm4_fold_of_check {L R a b : ℚ} {inc : Bool}
     (hok : checkMM4Fold L R a b inc = true) :
     ∃ x v : ℝ, (L : ℝ) < x ∧ x < (R : ℝ) ∧ 0 < v ∧ mm4RHS v x = 0 ∧
@@ -978,39 +1012,7 @@ private lemma mm4_fold_of_check {L R a b : ℚ} {inc : Bool}
       have hneg_hi : ((mm4g2HiQ a b : ℚ) : ℝ) < 0 := by exact_mod_cast hcond.2.2
       rw [← hg2Hi_cast] at hneg_hi
       exact ne_of_lt (lt_of_le_of_lt hhi hneg_hi)
-  have hv_pos : 0 < v := by
-    dsimp only [v]
-    rw [mm4RHS_five_factor hx_pos]
-    have hden_ge : (120 : ℝ) ≤ (1 + x) * (2 + x) * (3 + x) * (4 + x) := by
-      have h1 : (2 : ℝ) ≤ 1 + x := by linarith
-      have h2 : (3 : ℝ) ≤ 2 + x := by linarith
-      have h3 : (4 : ℝ) ≤ 3 + x := by linarith
-      have h4 : (5 : ℝ) ≤ 4 + x := by linarith
-      have h12 : (6 : ℝ) ≤ (1 + x) * (2 + x) := by nlinarith
-      have h34 : (20 : ℝ) ≤ (3 + x) * (4 + x) := by nlinarith
-      nlinarith
-    have hnum_le : |(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)| ≤ 288 := by
-      have h1 : |x - 1| ≤ 4 := abs_le.mpr ⟨by linarith, by linarith⟩
-      have h2 : |x - 2| ≤ 3 := abs_le.mpr ⟨by linarith, by linarith⟩
-      have h3 : |x - 3| ≤ 2 := abs_le.mpr ⟨by linarith, by linarith⟩
-      have h4 : |x - 4| ≤ 3 := abs_le.mpr ⟨by linarith, by linarith⟩
-      have h5 : |x - 5| ≤ 4 := abs_le.mpr ⟨by linarith, by linarith⟩
-      rw [abs_mul, abs_mul, abs_mul, abs_mul]
-      have p12 : |x - 1| * |x - 2| ≤ 12 := by nlinarith [abs_nonneg (x - 1), abs_nonneg (x - 2)]
-      have p123 : |x - 1| * |x - 2| * |x - 3| ≤ 24 := by
-        nlinarith [abs_nonneg (x - 3), mul_nonneg (abs_nonneg (x - 1)) (abs_nonneg (x - 2))]
-      have p45 : |x - 4| * |x - 5| ≤ 12 := by nlinarith [abs_nonneg (x - 4), abs_nonneg (x - 5)]
-      nlinarith [mul_nonneg (abs_nonneg (x - 4)) (abs_nonneg (x - 5)),
-        mul_nonneg (mul_nonneg (abs_nonneg (x - 1)) (abs_nonneg (x - 2))) (abs_nonneg (x - 3))]
-    have hnum_bound : -((x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)) ≤ 288 := by
-      have := (abs_le.mp hnum_le).1; linarith
-    have hfrac_le : -((x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)) /
-        ((1 + x) * (2 + x) * (3 + x) * (4 + x)) ≤ 288 / 120 := by
-      rw [div_le_div_iff₀ (by linarith) (by norm_num)]
-      calc -((x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)) * 120
-          ≤ 288 * 120 := by linarith [hnum_bound]
-        _ ≤ 288 * ((1 + x) * (2 + x) * (3 + x) * (4 + x)) := by linarith [hden_ge]
-    linarith
+  have hv_pos : 0 < v := mm4_v_pos (by linarith) (by linarith)
   exact ⟨x, v, by linarith, by linarith, hv_pos, hv_eq, hv_deriv, hd2_ne,
     (hasDerivAt_mm4RHS_param x v).deriv⟩
 

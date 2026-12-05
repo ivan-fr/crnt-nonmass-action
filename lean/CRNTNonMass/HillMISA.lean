@@ -1240,7 +1240,7 @@ private lemma hasDerivAt_misa32SymEig {u : ℝ} (hu : 0 < u) :
   have hd8 : HasDerivAt (fun s : ℝ => 8 + s ^ 3) (3 * u ^ 2) u := by simpa using hp3.const_add 8
   have hd1sq : HasDerivAt (fun s : ℝ => (1 + s ^ 3) ^ 2) (2 * (1 + u ^ 3) * (3 * u ^ 2)) u := by
     have h := (hasDerivAt_pow 2 (1 + u ^ 3)).comp u hd1
-    exact (h.congr_deriv (by norm_num; ring)).congr_of_eventuallyEq (Filter.Eventually.of_forall fun _ => rfl)
+    exact (h.congr_deriv (by norm_num)).congr_of_eventuallyEq (Filter.Eventually.of_forall fun _ => rfl)
   have ht1 : HasDerivAt (fun s : ℝ => (21 / 8 : ℝ) * s / (1 + s ^ 3) ^ 2 - 1)
       ((21 / 8 : ℝ) * (1 - 5 * u ^ 3) / (1 + u ^ 3) ^ 3) u := by
     have hq := (((hasDerivAt_id u).const_mul (21 / 8 : ℝ)).div hd1sq (pow_ne_zero 2 h1)).sub_const 1

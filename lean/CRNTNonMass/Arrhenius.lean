@@ -127,6 +127,7 @@ private lemma hasDerivAt_arrh1G_deriv (B γ Da : ℝ) {T : ℝ} (hDa : 0 < Da) (
   have hprod := ((hd_inv.const_mul B).mul hdu).mul hdu1
   have hd := hprod.const_sub 1
   convert hd using 1
+  simp only [Pi.mul_apply]
   field_simp [hT]; ring
 
 /-- Sharp upper bound for 1-reaction Arrhenius CSTR `A → B`: for ALL positive parameters
@@ -420,7 +421,7 @@ theorem arrhenius_1rxn_exact_cusp :
     have hdA : DifferentiableAt ℝ A (4 / 3) := by
       dsimp only [A]
       have hd1 : DifferentiableAt ℝ (fun t : ℝ => (8 : ℝ) / t ^ 3) (4 / 3) :=
-        (differentiableAt_const _).div (differentiableAt_pow 3) (by positivity)
+        (differentiableAt_const _).div (differentiableAt_pow 3) (show (4 / 3 : ℝ) ^ 3 ≠ 0 by norm_num)
       exact (((hd1.const_mul (-1)).mul hdu.differentiableAt).mul
         ((differentiableAt_const _).sub hdu.differentiableAt))
     have hdB : HasDerivAt B (-27 / 2) (4 / 3) := by
@@ -733,9 +734,16 @@ private lemma strictMono_of_lt_succ {n : ℕ} {f : Fin n → ℝ}
       intro hk
       have hk' : a.1 + k + 1 < n := by omega
       exact lt_trans (ih hk') (h (a.1 + k + 1) hk)
-  have hsub : b = ⟨a.1 + (b.1 - a.1 - 1) + 1, by omega⟩ := Fin.ext (by omega)
+  have hsub : b = ⟨a.1 + (b.1 - a.1 - 1) + 1, by omega⟩ := Fin.ext (by dsimp only; omega)
   rw [hsub]
   exact hrec (b.1 - a.1 - 1) (by omega)
+
+private lemma hasFDerivAt_comp_proj {n : ℕ} {g : ℝ → ℝ} {g' : ℝ} {x : Fin n → ℝ} (i : Fin n)
+    (hg : HasDerivAt g g' (x i)) :
+    HasFDerivAt (fun y : Fin n → ℝ => g (y i))
+      (g' • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin n => ℝ) i) x :=
+  HasDerivAt.comp_hasFDerivAt (f := fun y : Fin n → ℝ => y i) (h₂ := g) x hg
+    (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin n => ℝ) i).hasFDerivAt
 
 /-- Mathlib's Fréchet derivative matrix `fderivMatrix (arrh3DRHS Tc) x` equals `arrh3DJac x`. -/
 theorem fderivMatrix_arrh3D_eq (Tc : ℝ) {x : Fin 3 → ℝ} (hT : x 2 ≠ 0) :
@@ -748,10 +756,10 @@ theorem fderivMatrix_arrh3D_eq (Tc : ℝ) {x : Fin 3 → ℝ} (hT : x 2 ≠ 0) :
   have hp2 : HasFDerivAt (fun y : Fin 3 → ℝ => y 2) p2 x := p2.hasFDerivAt
   have ha1 : HasFDerivAt (fun y : Fin 3 → ℝ => arrhA 20 22000 (y 2))
       ((arrhA 20 22000 (x 2) * (20 / x 2 ^ 2)) • p2) x :=
-    (hasDerivAt_arrhA 20 22000 hT).comp_hasFDerivAt x hp2
+    hasFDerivAt_comp_proj 2 (hasDerivAt_arrhA 20 22000 hT)
   have ha2 : HasFDerivAt (fun y : Fin 3 → ℝ => arrhA 60 163000 (y 2))
       ((arrhA 60 163000 (x 2) * (60 / x 2 ^ 2)) • p2) x :=
-    (hasDerivAt_arrhA 60 163000 hT).comp_hasFDerivAt x hp2
+    hasFDerivAt_comp_proj 2 (hasDerivAt_arrhA 60 163000 hT)
   have hmul1 : HasFDerivAt (fun y : Fin 3 → ℝ => arrhA 20 22000 (y 2) * y 0)
       (arrhA 20 22000 (x 2) • p0 + (arrhA 20 22000 (x 2) * (20 / x 2 ^ 2) * x 0) • p2) x := by
     convert ha1.mul hp0 using 1
@@ -962,7 +970,7 @@ private lemma arrh3D_root_of_check {lo hi : ℚ} {stable : Bool}
         (arrhA ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) T /
         (((1 : ℚ) : ℝ) + arrhA ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) T)) =
         arrhA 60 163000 T * (60 / T ^ 2) * (arrhA 20 22000 T / ((1 + arrhA 20 22000 T) * (1 + arrhA 60 163000 T))) := by
-      norm_num; rw [mul_inv]; ring
+      norm_num; simp only [div_eq_mul_inv, mul_inv]; ring
     have hr2 := er2 ▸ hr2_raw
     have hd3 := QIv.mem_sub (QIv.mem_sub (QIv.mem_const 1) (QIv.mem_mul (QIv.mem_const 2) hr1))
       (QIv.mem_mul (QIv.mem_const 4) hr2)
@@ -1134,6 +1142,7 @@ theorem arrhenius_2rxn_tristable_5_and_folds :
   · refine ⟨E, ?_, ?_, ?_, hs0 rfl, hs1 rfl, hs2 rfl, hs3 rfl, hs4 rfl⟩
     · apply strictMono_of_lt_succ
       intro i hi
+      have hi' : i < 4 := by omega
       interval_cases i
       · change T0 < T1; linarith
       · change T1 < T2; linarith
@@ -1154,6 +1163,7 @@ theorem arrhenius_2rxn_tristable_5_and_folds :
   · refine ⟨X, Tc, ?_, ?_, ?_, ?_, ?_⟩
     · apply strictMono_of_lt_succ
       intro i hi
+      have hi' : i < 3 := by omega
       interval_cases i
       · change Tf0 < Tf1; linarith
       · change Tf1 < Tf2; linarith
@@ -1252,13 +1262,13 @@ theorem fderivMatrix_arrh4D_eq (Tc : ℝ) {x : Fin 4 → ℝ} (hT : x 3 ≠ 0) :
   have hp3 : HasFDerivAt (fun y : Fin 4 → ℝ => y 3) p3 x := p3.hasFDerivAt
   have ha1 : HasFDerivAt (fun y : Fin 4 → ℝ => arrhA 20 22000 (y 3))
       ((arrhA 20 22000 (x 3) * (20 / x 3 ^ 2)) • p3) x :=
-    (hasDerivAt_arrhA 20 22000 hT).comp_hasFDerivAt x hp3
+    hasFDerivAt_comp_proj 3 (hasDerivAt_arrhA 20 22000 hT)
   have ha2 : HasFDerivAt (fun y : Fin 4 → ℝ => arrhA 60 163000 (y 3))
       ((arrhA 60 163000 (x 3) * (60 / x 3 ^ 2)) • p3) x :=
-    (hasDerivAt_arrhA 60 163000 hT).comp_hasFDerivAt x hp3
+    hasFDerivAt_comp_proj 3 (hasDerivAt_arrhA 60 163000 hT)
   have ha3 : HasFDerivAt (fun y : Fin 4 → ℝ => arrhA 140 1200000 (y 3))
       ((arrhA 140 1200000 (x 3) * (140 / x 3 ^ 2)) • p3) x :=
-    (hasDerivAt_arrhA 140 1200000 hT).comp_hasFDerivAt x hp3
+    hasFDerivAt_comp_proj 3 (hasDerivAt_arrhA 140 1200000 hT)
   have hmul1 : HasFDerivAt (fun y : Fin 4 → ℝ => arrhA 20 22000 (y 3) * y 0)
       (arrhA 20 22000 (x 3) • p0 + (arrhA 20 22000 (x 3) * (20 / x 3 ^ 2) * x 0) • p3) x := by
     convert ha1.mul hp0 using 1
@@ -1602,7 +1612,7 @@ private lemma arrh4D_root_of_check {lo hi : ℚ} {stable : Bool}
         (((1 : ℚ) : ℝ) + arrhA ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) T)) *
         (arrhA ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) T /
         (((1 : ℚ) : ℝ) + arrhA ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) T)) = r2 := by
-      dsimp [r2, p1, p2, a1, a2]; norm_num; rw [mul_inv]; ring
+      dsimp [r2, p1, p2, a1, a2]; norm_num; simp only [div_eq_mul_inv, mul_inv]; ring
     have hr2I := er2 ▸ hr2_raw
     have hr3_raw := QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_const 140) hinvT2) hu1I) hu2I) hu3I
     have er3 : ((140 : ℚ) : ℝ) * (T ^ 2)⁻¹ * (arrhA ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) T /
@@ -1611,7 +1621,7 @@ private lemma arrh4D_root_of_check {lo hi : ℚ} {stable : Bool}
         (((1 : ℚ) : ℝ) + arrhA ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) T)) *
         (arrhA ((140 : ℚ) : ℝ) ((1200000 : ℚ) : ℝ) T /
         (((1 : ℚ) : ℝ) + arrhA ((140 : ℚ) : ℝ) ((1200000 : ℚ) : ℝ) T)) = r3 := by
-      dsimp [r3, p1, p2, p3, a1, a2, a3]; norm_num; simp only [mul_inv]; ring
+      dsimp [r3, p1, p2, p3, a1, a2, a3]; norm_num; simp only [div_eq_mul_inv, mul_inv]; ring
     have hr3I := er3 ▸ hr3_raw
     have hd4I := QIv.mem_sub (QIv.mem_sub (QIv.mem_sub (QIv.mem_const 1)
       (QIv.mem_mul (QIv.mem_const 2) hr1I)) (QIv.mem_mul (QIv.mem_const 4) hr2I))
@@ -1822,6 +1832,7 @@ theorem arrhenius_3rxn_tetrastable_7_and_folds :
   · refine ⟨E, ?_, ?_, ?_, hs0 rfl, hs1 rfl, hs2 rfl, hs3 rfl, hs4 rfl, hs5 rfl, hs6 rfl⟩
     · apply strictMono_of_lt_succ
       intro i hi
+      have hi' : i < 6 := by omega
       interval_cases i
       · change T0 < T1; linarith
       · change T1 < T2; linarith
@@ -1848,6 +1859,7 @@ theorem arrhenius_3rxn_tetrastable_7_and_folds :
   · refine ⟨X, Tc, ?_, ?_, ?_, ?_, ?_⟩
     · apply strictMono_of_lt_succ
       intro i hi
+      have hi' : i < 5 := by omega
       interval_cases i
       · change Tf0 < Tf1; linarith
       · change Tf1 < Tf2; linarith

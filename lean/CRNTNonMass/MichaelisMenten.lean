@@ -156,10 +156,10 @@ theorem mm_1species_m_le_3_at_most_3 {v0 d : ℝ} {c K : Fin 3 → ℝ}
   have hpoly : ∀ x : ℝ, 0 < x → mmRHS v0 d c K x = 0 →
       a4 * x ^ 4 + a3 * x ^ 3 + a2 * x ^ 2 + a1 * x + a0 = 0 := by
     intro x hx hfx
-    have h0 : x + K 0 ≠ 0 := by linarith [hK 0]
-    have h1 : x + K 1 ≠ 0 := by linarith [hK 1]
-    have h2 : x + K 2 ≠ 0 := by linarith [hK 2]
-    have hmul := congrArg (· * ((x + K 0) * (x + K 1) * (x + K 2))) hfx
+    have h0 : K 0 + x ≠ 0 := by linarith [hK 0]
+    have h1 : K 1 + x ≠ 0 := by linarith [hK 1]
+    have h2 : K 2 + x ≠ 0 := by linarith [hK 2]
+    have hmul := congrArg (· * ((K 0 + x) * (K 1 + x) * (K 2 + x))) hfx
     simp only [mmRHS, Fin.sum_univ_three, zero_mul] at hmul
     dsimp only [K0, K1, K2, c0, c1, c2, a4, a3, a2, a1, a0] at hmul ⊢
     field_simp [h0, h1, h2] at hmul

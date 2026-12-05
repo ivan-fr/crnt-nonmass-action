@@ -861,8 +861,8 @@ lemma hasDerivAt_mm4RHS_deriv {x : ℝ} (hx : 0 < x) :
     intro c K hK
     have hlin : HasDerivAt (fun y : ℝ => K + y) 1 x := by
       simpa using (hasDerivAt_id x).const_add K
-    have hsq : HasDerivAt (fun y : ℝ => (K + y) ^ 2) (2 * (K + x)) x := by
-      simpa [pow_one] using hlin.pow 2
+    have hsq : HasDerivAt (fun y : ℝ => (K + y) ^ 2) (2 * (K + x)) x :=
+      ((hasDerivAt_pow 2 (K + x)).comp x hlin).congr_deriv (by ring)
     have hq := (hasDerivAt_const x c).div hsq (pow_ne_zero 2 hK)
     exact hq.congr_deriv (by field_simp [hK]; ring)
   have hd := ((((hasDerivAt_const x (-1 : ℝ)).sub (d_inv2 120 1 h1)).add
@@ -877,6 +877,145 @@ lemma hasDerivAt_mm4RHS_param (x v0 : ℝ) :
       fun s => s + (-x - 120 * x / (1 + x) + 630 * x / (2 + x) - 1120 * x / (3 + x) + 630 * x / (4 + x)) := by
     ext s; unfold mm4RHS; ring
   rw [hfun]; exact h
+
+private def mm4g1Q (y : ℚ) : ℚ :=
+  -1 - 120 / (1 + y) ^ 2 + 1260 / (2 + y) ^ 2 - 3360 / (3 + y) ^ 2 + 2520 / (4 + y) ^ 2
+
+private def mm4g2LoQ (a b : ℚ) : ℚ :=
+  240 / (1 + b) ^ 3 - 2520 / (2 + a) ^ 3 + 6720 / (3 + b) ^ 3 - 5040 / (4 + a) ^ 3
+
+private def mm4g2HiQ (a b : ℚ) : ℚ :=
+  240 / (1 + a) ^ 3 - 2520 / (2 + b) ^ 3 + 6720 / (3 + a) ^ 3 - 5040 / (4 + b) ^ 3
+
+private def checkMM4Fold (L R a b : ℚ) (inc : Bool) : Bool :=
+  decide (1 ≤ L ∧ L < a ∧ a < b ∧ b < R ∧ R ≤ 5) &&
+  if inc then decide (mm4g1Q a < 0 ∧ 0 < mm4g1Q b ∧ 0 < mm4g2LoQ a b)
+  else decide (0 < mm4g1Q a ∧ mm4g1Q b < 0 ∧ mm4g2HiQ a b < 0)
+
+private lemma mm4_fold_of_check {L R a b : ℚ} {inc : Bool}
+    (hok : checkMM4Fold L R a b inc = true) :
+    ∃ x v : ℝ, (L : ℝ) < x ∧ x < (R : ℝ) ∧ 0 < v ∧ mm4RHS v x = 0 ∧
+      deriv (mm4RHS v) x = 0 ∧ deriv (deriv (mm4RHS v)) x ≠ 0 ∧
+      deriv (fun s => mm4RHS s x) v = 1 := by
+  unfold checkMM4Fold at hok
+  rw [Bool.and_eq_true, decide_eq_true_eq] at hok
+  rcases hok with ⟨⟨hL1q, hLaq, habq, hbRq, hR5q⟩, hcond⟩
+  have hL1 : (1 : ℝ) ≤ (L : ℝ) := by exact_mod_cast hL1q
+  have hLa : (L : ℝ) < (a : ℝ) := by exact_mod_cast hLaq
+  have hab : (a : ℝ) < (b : ℝ) := by exact_mod_cast habq
+  have hbR : (b : ℝ) < (R : ℝ) := by exact_mod_cast hbRq
+  have hR5 : (R : ℝ) ≤ 5 := by exact_mod_cast hR5q
+  let g1 : ℝ → ℝ := fun y =>
+    -1 - 120 / (1 + y) ^ 2 + 1260 / (2 + y) ^ 2 - 3360 / (3 + y) ^ 2 + 2520 / (4 + y) ^ 2
+  let g2 : ℝ → ℝ := fun y =>
+    240 / (1 + y) ^ 3 - 2520 / (2 + y) ^ 3 + 6720 / (3 + y) ^ 3 - 5040 / (4 + y) ^ 3
+  have hg1_cast : ∀ q : ℚ, g1 (q : ℝ) = ((mm4g1Q q : ℚ) : ℝ) := by
+    intro q; dsimp [g1, mm4g1Q]; push_cast; rfl
+  have hg2Lo_cast :
+      240 / (1 + (b : ℝ)) ^ 3 - 2520 / (2 + (a : ℝ)) ^ 3 +
+      6720 / (3 + (b : ℝ)) ^ 3 - 5040 / (4 + (a : ℝ)) ^ 3 = ((mm4g2LoQ a b : ℚ) : ℝ) := by
+    dsimp [mm4g2LoQ]; push_cast; rfl
+  have hg2Hi_cast :
+      240 / (1 + (a : ℝ)) ^ 3 - 2520 / (2 + (b : ℝ)) ^ 3 +
+      6720 / (3 + (a : ℝ)) ^ 3 - 5040 / (4 + (b : ℝ)) ^ 3 = ((mm4g2HiQ a b : ℚ) : ℝ) := by
+    dsimp [mm4g2HiQ]; push_cast; rfl
+  have hcont : ContinuousOn g1 (Set.Icc (a : ℝ) (b : ℝ)) := fun y hy =>
+    (hasDerivAt_mm4RHS_deriv (by linarith [hy.1])).continuousAt.continuousWithinAt
+  have hex : ∃ x ∈ Set.Icc (a : ℝ) (b : ℝ), g1 x = 0 := by
+    cases inc with
+    | true =>
+      simp only [↓reduceIte, decide_eq_true_eq] at hcond
+      have ha_neg : g1 (a : ℝ) < 0 := by rw [hg1_cast]; exact_mod_cast hcond.1
+      have hb_pos : 0 < g1 (b : ℝ) := by rw [hg1_cast]; exact_mod_cast hcond.2.1
+      exact intermediate_value_Icc (le_of_lt hab) hcont ⟨le_of_lt ha_neg, le_of_lt hb_pos⟩
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at hcond
+      have ha_pos : 0 < g1 (a : ℝ) := by rw [hg1_cast]; exact_mod_cast hcond.1
+      have hb_neg : g1 (b : ℝ) < 0 := by rw [hg1_cast]; exact_mod_cast hcond.2.1
+      exact intermediate_value_Icc' (le_of_lt hab) hcont ⟨le_of_lt hb_neg, le_of_lt ha_pos⟩
+  rcases hex with ⟨x, ⟨hax, hxb⟩, hg1x⟩
+  have hx_pos : 0 < x := by linarith
+  let v : ℝ := 5 - mm4RHS 5 x
+  have hv_eq : mm4RHS v x = 0 := by
+    dsimp only [v, mm4RHS]; ring
+  have hv_deriv_fn : deriv (mm4RHS v) =ᶠ[nhds x] g1 := by
+    filter_upwards [lt_mem_nhds hx_pos] with y hy
+    exact (hasDerivAt_mm4RHS v hy).deriv
+  have hv_deriv : deriv (mm4RHS v) x = 0 := by
+    rw [hv_deriv_fn.eq_of_nhds, hg1x]
+  have hv_d2 : deriv (deriv (mm4RHS v)) x = g2 x := by
+    rw [hv_deriv_fn.deriv_eq, (hasDerivAt_mm4RHS_deriv hx_pos).deriv]
+  have hinv3_mono : ∀ (K u w : ℝ), 0 < K → 0 < u → u ≤ w → 1 / (K + w) ^ 3 ≤ 1 / (K + u) ^ 3 := by
+    intro K u w hK hu huw
+    have h1 : 0 < K + u := by linarith
+    have h2 : K + u ≤ K + w := by linarith
+    have h3 : (K + u) ^ 3 ≤ (K + w) ^ 3 := pow_le_pow_left₀ (le_of_lt h1) h2 3
+    exact one_div_le_one_div_of_le (pow_pos h1 3) h3
+  have hd2_ne : deriv (deriv (mm4RHS v)) x ≠ 0 := by
+    rw [hv_d2]
+    have h1a := hinv3_mono 1 (a : ℝ) x (by norm_num) (by linarith) hax
+    have h1b := hinv3_mono 1 x (b : ℝ) (by norm_num) hx_pos hxb
+    have h2a := hinv3_mono 2 (a : ℝ) x (by norm_num) (by linarith) hax
+    have h2b := hinv3_mono 2 x (b : ℝ) (by norm_num) hx_pos hxb
+    have h3a := hinv3_mono 3 (a : ℝ) x (by norm_num) (by linarith) hax
+    have h3b := hinv3_mono 3 x (b : ℝ) (by norm_num) hx_pos hxb
+    have h4a := hinv3_mono 4 (a : ℝ) x (by norm_num) (by linarith) hax
+    have h4b := hinv3_mono 4 x (b : ℝ) (by norm_num) hx_pos hxb
+    have hlo : 240 / (1 + (b : ℝ)) ^ 3 - 2520 / (2 + (a : ℝ)) ^ 3 +
+        6720 / (3 + (b : ℝ)) ^ 3 - 5040 / (4 + (a : ℝ)) ^ 3 ≤ g2 x := by
+      dsimp only [g2]; simp only [div_eq_mul_inv, one_mul] at *; linarith
+    have hhi : g2 x ≤ 240 / (1 + (a : ℝ)) ^ 3 - 2520 / (2 + (b : ℝ)) ^ 3 +
+        6720 / (3 + (a : ℝ)) ^ 3 - 5040 / (4 + (b : ℝ)) ^ 3 := by
+      dsimp only [g2]; simp only [div_eq_mul_inv, one_mul] at *; linarith
+    cases inc with
+    | true =>
+      simp only [↓reduceIte, decide_eq_true_eq] at hcond
+      have hpos_lo : (0 : ℝ) < ((mm4g2LoQ a b : ℚ) : ℝ) := by exact_mod_cast hcond.2.2
+      rw [← hg2Lo_cast] at hpos_lo
+      exact ne_of_gt (lt_of_lt_of_le hpos_lo hlo)
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at hcond
+      have hneg_hi : ((mm4g2HiQ a b : ℚ) : ℝ) < 0 := by exact_mod_cast hcond.2.2
+      rw [← hg2Hi_cast] at hneg_hi
+      exact ne_of_lt (lt_of_le_of_lt hhi hneg_hi)
+  have hv_pos : 0 < v := by
+    dsimp only [v]
+    rw [mm4RHS_five_factor hx_pos]
+    have hden_ge : (120 : ℝ) ≤ (1 + x) * (2 + x) * (3 + x) * (4 + x) := by
+      have h1 : (2 : ℝ) ≤ 1 + x := by linarith
+      have h2 : (3 : ℝ) ≤ 2 + x := by linarith
+      have h3 : (4 : ℝ) ≤ 3 + x := by linarith
+      have h4 : (5 : ℝ) ≤ 4 + x := by linarith
+      have h12 : (6 : ℝ) ≤ (1 + x) * (2 + x) := by nlinarith
+      have h34 : (20 : ℝ) ≤ (3 + x) * (4 + x) := by nlinarith
+      nlinarith
+    have hnum_le : |(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)| ≤ 288 := by
+      have h1 : |x - 1| ≤ 4 := abs_le.mpr ⟨by linarith, by linarith⟩
+      have h2 : |x - 2| ≤ 3 := abs_le.mpr ⟨by linarith, by linarith⟩
+      have h3 : |x - 3| ≤ 2 := abs_le.mpr ⟨by linarith, by linarith⟩
+      have h4 : |x - 4| ≤ 3 := abs_le.mpr ⟨by linarith, by linarith⟩
+      have h5 : |x - 5| ≤ 4 := abs_le.mpr ⟨by linarith, by linarith⟩
+      rw [abs_mul, abs_mul, abs_mul, abs_mul]
+      have p12 : |x - 1| * |x - 2| ≤ 12 := by nlinarith [abs_nonneg (x - 1), abs_nonneg (x - 2)]
+      have p123 : |x - 1| * |x - 2| * |x - 3| ≤ 24 := by
+        nlinarith [abs_nonneg (x - 3), mul_nonneg (abs_nonneg (x - 1)) (abs_nonneg (x - 2))]
+      have p45 : |x - 4| * |x - 5| ≤ 12 := by nlinarith [abs_nonneg (x - 4), abs_nonneg (x - 5)]
+      nlinarith [mul_nonneg (abs_nonneg (x - 4)) (abs_nonneg (x - 5)),
+        mul_nonneg (mul_nonneg (abs_nonneg (x - 1)) (abs_nonneg (x - 2))) (abs_nonneg (x - 3))]
+    have hnum_bound : -((x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)) ≤ 288 := by
+      have := (abs_le.mp hnum_le).1; linarith
+    have hfrac_le : -((x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)) /
+        ((1 + x) * (2 + x) * (3 + x) * (4 + x)) ≤ 288 / 120 := by
+      rw [div_le_div_iff₀ (by linarith) (by norm_num)]
+      nlinarith [hden_ge, hnum_bound]
+    linarith
+  exact ⟨x, v, by linarith, by linarith, hv_pos, hv_eq, hv_deriv, hd2_ne,
+    (hasDerivAt_mm4RHS_param x v).deriv⟩
+
+private lemma cert_mm4_F1 : checkMM4Fold 1 2 (633 / 500) (1267 / 1000) true = true := by decide +kernel
+private lemma cert_mm4_F2 : checkMM4Fold 2 3 (23683 / 10000) (5921 / 2500) false = true := by decide +kernel
+private lemma cert_mm4_F3 : checkMM4Fold 3 4 (1387 / 400) (8669 / 2500) true = true := by decide +kernel
+private lemma cert_mm4_F4 : checkMM4Fold 4 5 (2293 / 500) (4587 / 1000) false = true := by decide +kernel
 
 /-- Sharp minimal `m = 4` tristable witness (`v0 = 5`): exact positive steady-state set
     `{1, 2, 3, 4, 5}`, alternating stability (`1, 3, 5` stable; `2, 4` unstable), and 4 certified
@@ -924,101 +1063,11 @@ theorem mm_1species_m4_tristable_5_and_folds :
     rw [(hasDerivAt_mm4RHS 5 (by norm_num)).deriv]; norm_num
   have hd5 : deriv (mm4RHS 5) 5 = -1 / 126 := by
     rw [(hasDerivAt_mm4RHS 5 (by norm_num)).deriv]; norm_num
-  -- Helper producing a certified nondegenerate 1D saddle-node fold in `[a, b] ⊆ (L, R) ⊆ [1, 5]`:
-  let g1 : ℝ → ℝ := fun y =>
-    -1 - 120 / (1 + y) ^ 2 + 1260 / (2 + y) ^ 2 - 3360 / (3 + y) ^ 2 + 2520 / (4 + y) ^ 2
-  let g2 : ℝ → ℝ := fun y =>
-    240 / (1 + y) ^ 3 - 2520 / (2 + y) ^ 3 + 6720 / (3 + y) ^ 3 - 5040 / (4 + y) ^ 3
-  have mkFold : ∀ L R a b : ℝ, 1 ≤ L → L < a → a < b → b < R → R ≤ 5 →
-      ((g1 a < 0 ∧ 0 < g1 b) ∨ (0 < g1 a ∧ g1 b < 0)) →
-      (0 < 240 / (1 + b) ^ 3 - 2520 / (2 + a) ^ 3 + 6720 / (3 + b) ^ 3 - 5040 / (4 + a) ^ 3 ∨
-       240 / (1 + a) ^ 3 - 2520 / (2 + b) ^ 3 + 6720 / (3 + a) ^ 3 - 5040 / (4 + b) ^ 3 < 0) →
-      ∃ x v, L < x ∧ x < R ∧ 0 < v ∧ mm4RHS v x = 0 ∧ deriv (mm4RHS v) x = 0 ∧
-        deriv (deriv (mm4RHS v)) x ≠ 0 ∧ deriv (fun s => mm4RHS s x) v = 1 := by
-    intro L R a b hL1 hLa hab hbR hR5 hsign hd2_bound
-    have hcont : ContinuousOn g1 (Set.Icc a b) := fun y hy =>
-      (hasDerivAt_mm4RHS_deriv (by linarith [hy.1])).continuousAt.continuousWithinAt
-    have hex : ∃ x ∈ Set.Icc a b, g1 x = 0 := by
-      rcases hsign with ⟨ha_neg, hb_pos⟩ | ⟨ha_pos, hb_neg⟩
-      · exact intermediate_value_Icc (le_of_lt hab) hcont ⟨le_of_lt ha_neg, le_of_lt hb_pos⟩
-      · exact intermediate_value_Icc' (le_of_lt hab) hcont ⟨le_of_lt hb_neg, le_of_lt ha_pos⟩
-    rcases hex with ⟨x, ⟨hax, hxb⟩, hg1x⟩
-    have hx_pos : 0 < x := by linarith
-    let v : ℝ := 5 - mm4RHS 5 x
-    have hv_eq : mm4RHS v x = 0 := by
-      dsimp only [v, mm4RHS]; ring
-    have hv_deriv_fn : deriv (mm4RHS v) =ᶠ[nhds x] g1 := by
-      filter_upwards [lt_mem_nhds hx_pos] with y hy
-      exact (hasDerivAt_mm4RHS v hy).deriv
-    have hv_deriv : deriv (mm4RHS v) x = 0 := by
-      rw [hv_deriv_fn.eq_of_nhds, hg1x]
-    have hv_d2 : deriv (deriv (mm4RHS v)) x = g2 x := by
-      rw [hv_deriv_fn.deriv_eq, (hasDerivAt_mm4RHS_deriv hx_pos).deriv]
-    have hinv3_mono : ∀ (K u w : ℝ), 0 < K → 0 < u → u ≤ w → 1 / (K + w) ^ 3 ≤ 1 / (K + u) ^ 3 := by
-      intro K u w hK hu huw
-      have h1 : 0 < K + u := by linarith
-      have h2 : K + u ≤ K + w := by linarith
-      have h3 : (K + u) ^ 3 ≤ (K + w) ^ 3 := pow_le_pow_left₀ (le_of_lt h1) h2 3
-      exact one_div_le_one_div_of_le (pow_pos h1 3) h3
-    have hd2_ne : deriv (deriv (mm4RHS v)) x ≠ 0 := by
-      rw [hv_d2]
-      have h1a := hinv3_mono 1 a x (by norm_num) (by linarith) hax
-      have h1b := hinv3_mono 1 x b (by norm_num) hx_pos hxb
-      have h2a := hinv3_mono 2 a x (by norm_num) (by linarith) hax
-      have h2b := hinv3_mono 2 x b (by norm_num) hx_pos hxb
-      have h3a := hinv3_mono 3 a x (by norm_num) (by linarith) hax
-      have h3b := hinv3_mono 3 x b (by norm_num) hx_pos hxb
-      have h4a := hinv3_mono 4 a x (by norm_num) (by linarith) hax
-      have h4b := hinv3_mono 4 x b (by norm_num) hx_pos hxb
-      have hlo : 240 / (1 + b) ^ 3 - 2520 / (2 + a) ^ 3 + 6720 / (3 + b) ^ 3 - 5040 / (4 + a) ^ 3 ≤ g2 x := by
-        dsimp only [g2]; simp only [div_eq_mul_inv, one_mul] at *; linarith
-      have hhi : g2 x ≤ 240 / (1 + a) ^ 3 - 2520 / (2 + b) ^ 3 + 6720 / (3 + a) ^ 3 - 5040 / (4 + b) ^ 3 := by
-        dsimp only [g2]; simp only [div_eq_mul_inv, one_mul] at *; linarith
-      rcases hd2_bound with hpos_lo | hneg_hi
-      · exact ne_of_gt (lt_of_lt_of_le hpos_lo hlo)
-      · exact ne_of_lt (lt_of_le_of_lt hhi hneg_hi)
-    have hv_pos : 0 < v := by
-      dsimp only [v]
-      rw [mm4RHS_five_factor hx_pos]
-      have hden_ge : (120 : ℝ) ≤ (1 + x) * (2 + x) * (3 + x) * (4 + x) := by
-        have h1 : (2 : ℝ) ≤ 1 + x := by linarith
-        have h2 : (3 : ℝ) ≤ 2 + x := by linarith
-        have h3 : (4 : ℝ) ≤ 3 + x := by linarith
-        have h4 : (5 : ℝ) ≤ 4 + x := by linarith
-        have h12 : (6 : ℝ) ≤ (1 + x) * (2 + x) := by nlinarith
-        have h34 : (20 : ℝ) ≤ (3 + x) * (4 + x) := by nlinarith
-        nlinarith
-      have hnum_le : |(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)| ≤ 288 := by
-        have h1 : |x - 1| ≤ 4 := abs_le.mpr ⟨by linarith, by linarith⟩
-        have h2 : |x - 2| ≤ 3 := abs_le.mpr ⟨by linarith, by linarith⟩
-        have h3 : |x - 3| ≤ 2 := abs_le.mpr ⟨by linarith, by linarith⟩
-        have h4 : |x - 4| ≤ 3 := abs_le.mpr ⟨by linarith, by linarith⟩
-        have h5 : |x - 5| ≤ 4 := abs_le.mpr ⟨by linarith, by linarith⟩
-        rw [abs_mul, abs_mul, abs_mul, abs_mul]
-        have p12 : |x - 1| * |x - 2| ≤ 12 := by nlinarith [abs_nonneg (x - 1), abs_nonneg (x - 2)]
-        have p123 : |x - 1| * |x - 2| * |x - 3| ≤ 24 := by
-          nlinarith [abs_nonneg (x - 3), mul_nonneg (abs_nonneg (x - 1)) (abs_nonneg (x - 2))]
-        have p45 : |x - 4| * |x - 5| ≤ 12 := by nlinarith [abs_nonneg (x - 4), abs_nonneg (x - 5)]
-        nlinarith [mul_nonneg (abs_nonneg (x - 4)) (abs_nonneg (x - 5)),
-          mul_nonneg (mul_nonneg (abs_nonneg (x - 1)) (abs_nonneg (x - 2))) (abs_nonneg (x - 3))]
-      have hnum_bound : -((x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)) ≤ 288 := by
-        have := (abs_le.mp hnum_le).1; linarith
-      have hfrac_le : -((x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5)) /
-          ((1 + x) * (2 + x) * (3 + x) * (4 + x)) ≤ 288 / 120 := by
-        rw [div_le_div_iff₀ (by linarith) (by norm_num)]
-        nlinarith [hden_ge, hnum_bound]
-      linarith
-    exact ⟨x, v, by linarith, by linarith, hv_pos, hv_eq, hv_deriv, hd2_ne,
-      (hasDerivAt_mm4RHS_param x v).deriv⟩
   refine ⟨hroots, hd1, hd2, hd3, hd4, hd5,
-    mkFold 1 2 (633 / 500) (1267 / 1000) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-      (by norm_num) (Or.inl ⟨by dsimp [g1]; norm_num, by dsimp [g1]; norm_num⟩) (Or.inl (by norm_num)),
-    mkFold 2 3 (23683 / 10000) (5921 / 2500) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-      (by norm_num) (Or.inr ⟨by dsimp [g1]; norm_num, by dsimp [g1]; norm_num⟩) (Or.inr (by norm_num)),
-    mkFold 3 4 (1387 / 400) (8669 / 2500) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-      (by norm_num) (Or.inl ⟨by dsimp [g1]; norm_num, by dsimp [g1]; norm_num⟩) (Or.inl (by norm_num)),
-    mkFold 4 5 (2293 / 500) (4587 / 1000) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-      (by norm_num) (Or.inr ⟨by dsimp [g1]; norm_num, by dsimp [g1]; norm_num⟩) (Or.inr (by norm_num))⟩
+    by simpa using mm4_fold_of_check cert_mm4_F1,
+    by simpa using mm4_fold_of_check cert_mm4_F2,
+    by simpa using mm4_fold_of_check cert_mm4_F3,
+    by simpa using mm4_fold_of_check cert_mm4_F4⟩
 
 /-! ### 4. Minimal integer 6-channel tetrastable witness (`{1, 2, 3, 4, 5, 6, 7}`) -/
 

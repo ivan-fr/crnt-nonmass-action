@@ -1238,8 +1238,8 @@ private lemma hasDerivAt_misa32SymEig {u : ℝ} (hu : 0 < u) :
   have hp4 : HasDerivAt (fun s : ℝ => s ^ 4) (4 * u ^ 3) u := by simpa using hasDerivAt_pow 4 u
   have hd1 : HasDerivAt (fun s : ℝ => 1 + s ^ 3) (3 * u ^ 2) u := by simpa using hp3.const_add 1
   have hd8 : HasDerivAt (fun s : ℝ => 8 + s ^ 3) (3 * u ^ 2) u := by simpa using hp3.const_add 8
-  have hd1sq : HasDerivAt (fun s : ℝ => (1 + s ^ 3) ^ 2) (2 * (1 + u ^ 3) * (3 * u ^ 2)) u := by
-    simpa [pow_one, mul_assoc] using hd1.pow 2
+  have hd1sq : HasDerivAt (fun s : ℝ => (1 + s ^ 3) ^ 2) (2 * (1 + u ^ 3) * (3 * u ^ 2)) u :=
+    ((hasDerivAt_pow 2 (1 + u ^ 3)).comp u hd1).congr_deriv (by ring)
   have ht1 : HasDerivAt (fun s : ℝ => (21 / 8 : ℝ) * s / (1 + s ^ 3) ^ 2 - 1)
       ((21 / 8 : ℝ) * (1 - 5 * u ^ 3) / (1 + u ^ 3) ^ 3) u := by
     have hq := (((hasDerivAt_id u).const_mul (21 / 8 : ℝ)).div hd1sq (pow_ne_zero 2 h1)).sub_const 1
@@ -1251,7 +1251,7 @@ private lemma hasDerivAt_misa32SymEig {u : ℝ} (hu : 0 < u) :
   have ht3 : HasDerivAt (fun s : ℝ => (21 / 8 : ℝ) * s ^ 4 / ((1 + s ^ 3) * (8 + s ^ 3)))
       ((21 / 8 : ℝ) * u ^ 3 * (32 + 9 * u ^ 3 - 2 * u ^ 6) / ((1 + u ^ 3) ^ 2 * (8 + u ^ 3) ^ 2)) u := by
     have hq := (hp4.const_mul (21 / 8 : ℝ)).div (hd1.mul hd8) (mul_ne_zero h1 h8)
-    exact hq.congr_deriv (by field_simp [h1, h8]; ring)
+    exact hq.congr_deriv (by simp only [Pi.mul_apply]; field_simp [h1, h8]; ring)
   exact ((ht1.sub ht2).add ht3).congr_of_eventuallyEq heq
 
 def misa32SymEigDerivIv (U : QIv) : QIv :=
@@ -1288,11 +1288,12 @@ private lemma mem_misa32SymEigDeriv_iv {U : QIv} {u : ℝ} (hu : U.mem u)
     rwa [show u ^ 3 * u ^ 3 = u ^ 6 by ring] at h
   have hd1 := QIv.mem_add (QIv.mem_const 1) hu3
   have hd8 := QIv.mem_add (QIv.mem_const 8) hu3
-  have hd1_2 : (QIv.mul _ _).mem ((1 + u ^ 3) ^ 2) := by simpa [sq] using QIv.mem_mul hd1 hd1
-  have hd1_3 : (QIv.mul _ _).mem ((1 + u ^ 3) ^ 3) := by
-    have h := QIv.mem_mul hd1_2 hd1
-    rwa [show (1 + u ^ 3) ^ 2 * (1 + u ^ 3) = (1 + u ^ 3) ^ 3 by ring] at h
-  have hd8_2 : (QIv.mul _ _).mem ((8 + u ^ 3) ^ 2) := by simpa [sq] using QIv.mem_mul hd8 hd8
+  have hd1_2 := QIv.mem_mul hd1 hd1
+  rw [← sq] at hd1_2
+  have hd1_3 := QIv.mem_mul hd1_2 hd1
+  rw [show (1 + u ^ 3) ^ 2 * (1 + u ^ 3) = (1 + u ^ 3) ^ 3 by ring] at hd1_3
+  have hd8_2 := QIv.mem_mul hd8 hd8
+  rw [← sq] at hd8_2
   have ht1 := QIv.mem_divPos (QIv.mem_mul (QIv.mem_const (21 / 8))
     (QIv.mem_sub (QIv.mem_const 1) (QIv.mem_mul (QIv.mem_const 5) hu3))) hd1_3 hd13
   have ht2 := QIv.mem_divPos (QIv.mem_mul (QIv.mem_const 36) hu2) hd8_2 hd82

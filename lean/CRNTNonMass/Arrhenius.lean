@@ -694,7 +694,7 @@ private lemma arrh1_fold_of_check {lo hi : ℚ} {posToNeg : Bool}
   have hd2_ne : deriv (deriv (arrh1RHS Tc 2 10 150)) T ≠ 0 := by
     have hneg : (fun s : ℝ => -g1 s) = -g1 := rfl
     rw [hderiv_fn.deriv_eq, hneg, (hasDerivAt_arrh1G_deriv 2 10 150 (by norm_num) (ne_of_gt hTpos)).neg.deriv]
-    have hd2u := mem_arrhD2U_iv (g := 10) (Da := 150) (by norm_num) hTmem hlo0 hI3 hdI
+    have hd2u := mem_arrhD2U_iv (g := 10) (Da := 150) (T := (⟨lo, hi⟩ : QIv)) (by norm_num) hTmem hlo0 hI3 hdI
     have hd2g_raw := QIv.mem_mul (QIv.mem_const (-2)) hd2u
     have heq : ((-2 : ℚ) : ℝ) * (((10 : ℚ) : ℝ) / T ^ 3 * arrhU ((10 : ℚ) : ℝ) ((150 : ℚ) : ℝ) T *
         (1 - arrhU ((10 : ℚ) : ℝ) ((150 : ℚ) : ℝ) T) *
@@ -704,16 +704,16 @@ private lemma arrh1_fold_of_check {lo hi : ℚ} {posToNeg : Bool}
     have hd2g : (arrh1d2GIv ⟨lo, hi⟩).mem
         (-2 * (10 / T ^ 3) * arrhU 10 150 T * (1 - arrhU 10 150 T) *
           ((10 / T) * (1 - 2 * arrhU 10 150 T) - 2)) := by
-      simpa [arrh1d2GIv, heq] using hd2g_raw
+      rwa [heq] at hd2g_raw
     cases posToNeg with
     | true =>
       simp only [↓reduceIte, decide_eq_true_eq] at hcond
       have hlt := QIv.neg_of_hi_neg hd2g hcond.2.2
-      linarith
+      exact ne_of_gt (by linarith)
     | false =>
       simp only [Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at hcond
       have hgt := QIv.pos_of_lo_pos hd2g hcond.2.2
-      linarith
+      exact ne_of_lt (by linarith)
   have hparam : deriv (fun tc => arrh1RHS tc 2 10 150 T) Tc = 1 := by
     have hfun : (fun tc => arrh1RHS tc 2 10 150 T) =
         fun tc => tc + (-T + 2 * arrhU 10 150 T) := by ext tc; unfold arrh1RHS; ring
@@ -981,7 +981,7 @@ noncomputable def arrh3Dd2F (T : ℝ) : ℝ :=
   let du1 := (20 / T ^ 2) * u1 * (1 - u1)
   let du2 := (60 / T ^ 2) * u2 * (1 - u2)
   let d2u1 := (20 / T ^ 3) * u1 * (1 - u1) * ((20 / T) * (1 - 2 * u1) - 2)
-  let d2u2 := (60 / T ^ 3) * u2 * (1 - u2) * ((60 / T) * (1 - 2 * u2) - 2)
+  let d2u2 := (60 / T ^ 3) * u2 * (1 - u2) * ((60 / T) * (1 - 2 * u2) - 2);
   -(d2u1 * (2 + 4 * u2) + 8 * du1 * du2 + 4 * u1 * d2u2)
 
 private lemma hasDerivAt_arrh3DdF {T : ℝ} (hT : T ≠ 0) :
@@ -991,12 +991,8 @@ private lemma hasDerivAt_arrh3DdF {T : ℝ} (hT : T ≠ 0) :
   have hdu1 := hasDerivAt_arrhDU 20 22000 (by norm_num) hT
   have hdu2 := hasDerivAt_arrhDU 60 163000 (by norm_num) hT
   have hd := ((hdu1.mul ((hu2.const_mul 4).const_add 2)).add ((hu1.const_mul 4).mul hdu2)).const_sub 1
-  have hfun : (fun t : ℝ => 1 - (((20 / t ^ 2) * arrhU 20 22000 t * (1 - arrhU 20 22000 t)) *
-      (2 + 4 * arrhU 60 163000 t) +
-      (4 * arrhU 20 22000 t) * ((60 / t ^ 2) * arrhU 60 163000 t * (1 - arrhU 60 163000 t)))) =
-      arrh3DdF := by ext t; unfold arrh3DdF; ring
-  rw [hfun] at hd
-  exact hd.congr_deriv (by unfold arrh3Dd2F; ring)
+  exact (hd.congr_deriv (by simp only [Pi.add_apply, Pi.mul_apply]; unfold arrh3Dd2F; ring)).congr_of_eventuallyEq
+    (Filter.Eventually.of_forall fun t => by simp only [Pi.add_apply, Pi.mul_apply, arrh3DdF]; ring)
 
 def arrh3Dd2FIv (T : QIv) : QIv :=
   let u1 := arrhUIv 20 22000 T; let u2 := arrhUIv 60 163000 T
@@ -1702,7 +1698,7 @@ noncomputable def arrh4Dd2F (T : ℝ) : ℝ :=
   let d2u2 := (60 / T ^ 3) * u2 * (1 - u2) * ((60 / T) * (1 - 2 * u2) - 2)
   let d2u3 := (140 / T ^ 3) * u3 * (1 - u3) * ((140 / T) * (1 - 2 * u3) - 2)
   let h2 := 4 + 6 * u3
-  let h1 := 2 + u2 * h2
+  let h1 := 2 + u2 * h2;
   -(d2u1 * h1 + 2 * du1 * du2 * h2 + 12 * du1 * u2 * du3 +
     u1 * d2u2 * h2 + 12 * u1 * du2 * du3 + 6 * u1 * u2 * d2u3)
 
@@ -1718,16 +1714,8 @@ private lemma hasDerivAt_arrh4DdF {T : ℝ} (hT : T ≠ 0) :
   have hh1 := (hu2.mul hh2).const_add 2
   have hd := (((hdu1.mul hh1).add ((hu1.mul hdu2).mul hh2)).add
     (((hu1.const_mul 6).mul hu2).mul hdu3)).const_sub 1
-  have hfun : (fun t : ℝ =>
-      1 - ((((20 / t ^ 2) * arrhU 20 22000 t * (1 - arrhU 20 22000 t)) *
-        (2 + arrhU 60 163000 t * (4 + 6 * arrhU 140 1200000 t)) +
-        (arrhU 20 22000 t * ((60 / t ^ 2) * arrhU 60 163000 t * (1 - arrhU 60 163000 t))) *
-          (4 + 6 * arrhU 140 1200000 t)) +
-        ((6 * arrhU 20 22000 t) * arrhU 60 163000 t) *
-          ((140 / t ^ 2) * arrhU 140 1200000 t * (1 - arrhU 140 1200000 t)))) =
-      arrh4DdF := by ext t; unfold arrh4DdF; ring
-  rw [hfun] at hd
-  exact hd.congr_deriv (by unfold arrh4Dd2F; ring)
+  exact (hd.congr_deriv (by simp only [Pi.add_apply, Pi.mul_apply]; unfold arrh4Dd2F; ring)).congr_of_eventuallyEq
+    (Filter.Eventually.of_forall fun t => by simp only [Pi.add_apply, Pi.mul_apply, arrh4DdF]; ring)
 
 def arrh4Dd2FIv (T : QIv) : QIv :=
   let u1 := arrhUIv 20 22000 T; let u2 := arrhUIv 60 163000 T; let u3 := arrhUIv 140 1200000 T

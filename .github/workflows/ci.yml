@@ -26,7 +26,7 @@ jobs:
         run: |
           python3 -c '
           lines = [l.strip() for l in open("axioms.log") if "depends on axioms:" in l]
-          assert len(lines) == 31, f"Expected 31 audited theorems, got {len(lines)}"
+          assert len(lines) == 33, f"Expected 33 audited theorems, got {len(lines)}"
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for l in lines:
               axioms = {a.strip() for a in l.split("[")[1].split("]")[0].split(",") if a.strip()}

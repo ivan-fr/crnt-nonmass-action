@@ -807,6 +807,692 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
         nlinarith
       exact div_pos hpos_num hQ_pos
 
+/-- Exact rational-fraction construction achieving `2k + 1` positive steady states with odd
+    `m = 2k + 1` pure Michaelis-Menten channels (`k + 1` inhibition + `k` activation) and
+    strictly positive rates for EVERY `k : ℕ` (including `m = 1` at `k = 0`), by appending one
+    auxiliary negative root `-s` with `s > max_t a_t` so all `2k + 1` residues strictly alternate
+    in sign and the positive steady-state set remains identically `{r_0, ..., r_{2k}}`. -/
+theorem mm_1species_general_2k_plus_1_odd (k : ℕ)
+    (a : Fin (2 * k + 1) → ℝ) (ha_pos : ∀ t, 0 < a t) (ha_mono : StrictMono a)
+    (r : Fin (2 * k + 1) → ℝ) (hr_pos : ∀ i, 0 < r i) (hr_mono : StrictMono r)
+    (s : ℝ) (hs : ∀ t, a t < s) :
+    ∃ (v0 d : ℝ) (v : Fin k → ℝ) (w : Fin (k + 1) → ℝ),
+      0 < v0 ∧ 0 < d ∧ (∀ j, 0 < v j) ∧ (∀ j, 0 < w j) ∧
+      let M : Fin (k + 1) → ℝ := fun j => a ⟨2 * j.1, by omega⟩
+      let K : Fin k → ℝ := fun j => a ⟨2 * j.1 + 1, by omega⟩
+      let f : ℝ → ℝ := fun x =>
+        v0 - d * x + (∑ j : Fin k, v j * x / (K j + x)) -
+          (∑ j : Fin (k + 1), w j * x / (M j + x))
+      (∀ x : ℝ, 0 < x →
+        f x = -((x + s) * ∏ i : Fin (2 * k + 1), (x - r i)) /
+          (∏ t : Fin (2 * k + 1), (a t + x))) ∧
+      (∀ x : ℝ, 0 < x → (f x = 0 ↔ ∃ i : Fin (2 * k + 1), x = r i)) ∧
+      (∀ i : Fin (2 * k + 1),
+        (Even i.1 → deriv f (r i) < 0) ∧ (Odd i.1 → 0 < deriv f (r i))) := by
+  have hs_pos : 0 < s := lt_trans (ha_pos ⟨0, by omega⟩) (hs ⟨0, by omega⟩)
+  let A : Fin (2 * k + 1) → ℝ := fun t =>
+    ((s - a t) * ∏ i : Fin (2 * k + 1), (a t + r i)) /
+    (∏ u ∈ Finset.univ.erase t, (a u - a t))
+  have hnum_pos : ∀ t : Fin (2 * k + 1),
+      0 < (s - a t) * ∏ i : Fin (2 * k + 1), (a t + r i) := fun t =>
+    mul_pos (sub_pos.mpr (hs t)) (Finset.prod_pos fun i _ => add_pos (ha_pos t) (hr_pos i))
+  have hdenom_sign : ∀ t : Fin (2 * k + 1),
+      (Even t.1 → 0 < ∏ u ∈ Finset.univ.erase t, (a u - a t)) ∧
+      (Odd t.1 → ∏ u ∈ Finset.univ.erase t, (a u - a t) < 0) := by
+    intro t
+    let Slt : Finset (Fin (2 * k + 1)) := Finset.univ.filter (fun u => u < t)
+    let Sgt : Finset (Fin (2 * k + 1)) := Finset.univ.filter (fun u => t < u)
+    have hdisj : Disjoint Slt Sgt := by
+      rw [Finset.disjoint_left]
+      intro u hu1 hu2
+      simp only [Slt, Sgt, Finset.mem_filter, Finset.mem_univ, true_and] at hu1 hu2
+      exact lt_asymm hu1 hu2
+    have hunion : Finset.univ.erase t = Slt ∪ Sgt := by
+      ext u
+      simp only [Finset.mem_erase, Finset.mem_univ, and_true, Finset.mem_union,
+        Slt, Sgt, Finset.mem_filter, true_and]
+      exact ne_iff_lt_or_gt
+    rw [hunion, Finset.prod_union hdisj]
+    have hSgt_pos : 0 < ∏ u ∈ Sgt, (a u - a t) := by
+      apply Finset.prod_pos
+      intro u hu
+      simp only [Sgt, Finset.mem_filter, Finset.mem_univ, true_and] at hu
+      exact sub_pos.mpr (ha_mono hu)
+    have hSlt_eq : ∏ u ∈ Slt, (a u - a t) =
+        (-1 : ℝ) ^ Slt.card * ∏ u ∈ Slt, (a t - a u) := by
+      rw [← Finset.prod_const, ← Finset.prod_mul_distrib]
+      apply Finset.prod_congr rfl
+      intro u _; ring
+    have hSlt_abs_pos : 0 < ∏ u ∈ Slt, (a t - a u) := by
+      apply Finset.prod_pos
+      intro u hu
+      simp only [Slt, Finset.mem_filter, Finset.mem_univ, true_and] at hu
+      exact sub_pos.mpr (ha_mono hu)
+    have hcard : Slt.card = t.1 := by
+      have hbij : Slt.card = (Finset.range t.1).card := by
+        apply Finset.card_bij (fun u _ => u.1)
+        · intro u hu
+          simp only [Slt, Finset.mem_filter, Finset.mem_univ, true_and] at hu
+          exact Finset.mem_range.mpr hu
+        · intro u1 _ u2 _ h; exact Fin.ext h
+        · intro m hm
+          rw [Finset.mem_range] at hm
+          refine ⟨⟨m, lt_trans hm t.2⟩, ?_, rfl⟩
+          simp only [Slt, Finset.mem_filter, Finset.mem_univ, true_and]
+          exact hm
+      rw [hbij, Finset.card_range]
+    rw [hSlt_eq, hcard]
+    constructor
+    · intro hev
+      rw [hev.neg_one_pow, one_mul]
+      exact mul_pos hSlt_abs_pos hSgt_pos
+    · intro hodd
+      rw [hodd.neg_one_pow]
+      have h := mul_pos hSlt_abs_pos hSgt_pos
+      nlinarith
+  let v0 : ℝ := (s * ∏ i : Fin (2 * k + 1), r i) / (∏ t : Fin (2 * k + 1), a t)
+  let d : ℝ := 1
+  let w : Fin (k + 1) → ℝ := fun j => A ⟨2 * j.1, by omega⟩ / a ⟨2 * j.1, by omega⟩
+  let v : Fin k → ℝ := fun j => -A ⟨2 * j.1 + 1, by omega⟩ / a ⟨2 * j.1 + 1, by omega⟩
+  have hv0_pos : 0 < v0 :=
+    div_pos (mul_pos hs_pos (Finset.prod_pos fun i _ => hr_pos i))
+      (Finset.prod_pos fun t _ => ha_pos t)
+  have hw_pos : ∀ j : Fin (k + 1), 0 < w j := by
+    intro j
+    let t : Fin (2 * k + 1) := ⟨2 * j.1, by omega⟩
+    have ht_ev : Even t.1 := ⟨j.1, by dsimp [t]; omega⟩
+    exact div_pos (div_pos (hnum_pos t) ((hdenom_sign t).1 ht_ev)) (ha_pos t)
+  have hv_pos : ∀ j : Fin k, 0 < v j := by
+    intro j
+    let t : Fin (2 * k + 1) := ⟨2 * j.1 + 1, by omega⟩
+    have ht_odd : Odd t.1 := ⟨j.1, rfl⟩
+    have hA_neg : A t < 0 := div_neg_of_pos_of_neg (hnum_pos t) ((hdenom_sign t).2 ht_odd)
+    exact div_pos (by linarith) (ha_pos t)
+  refine ⟨v0, d, v, w, hv0_pos, by norm_num, hv_pos, hw_pos, ?_⟩
+  dsimp only
+  let M : Fin (k + 1) → ℝ := fun j => a ⟨2 * j.1, by omega⟩
+  let K : Fin k → ℝ := fun j => a ⟨2 * j.1 + 1, by omega⟩
+  let f : ℝ → ℝ := fun x =>
+    v0 - d * x + (∑ j : Fin k, v j * x / (K j + x)) -
+      (∑ j : Fin (k + 1), w j * x / (M j + x))
+  let P_L : Polynomial ℝ :=
+    (Polynomial.C v0 - Polynomial.X) *
+      (∏ t : Fin (2 * k + 1), (Polynomial.C (a t) + Polynomial.X)) +
+    ∑ t : Fin (2 * k + 1), Polynomial.C (-A t / a t) * Polynomial.X *
+      (∏ u ∈ Finset.univ.erase t, (Polynomial.C (a u) + Polynomial.X))
+  let P_R : Polynomial ℝ :=
+    -((Polynomial.X + Polynomial.C s) *
+      (∏ i : Fin (2 * k + 1), (Polynomial.X - Polynomial.C (r i))))
+  have hPL_eq_PR : P_L = P_R := by
+    let D : Polynomial ℝ := P_L - P_R
+    have hD_eval0 : D.eval 0 = 0 := by
+      simp only [D, P_L, P_R, Polynomial.eval_sub, Polynomial.eval_add, Polynomial.eval_mul,
+        Polynomial.eval_neg, eval_sum_finset, Polynomial.eval_prod,
+        Polynomial.eval_C, Polynomial.eval_X, sub_zero, add_zero, zero_add, mul_zero, zero_mul,
+        Finset.sum_const_zero, zero_sub]
+      have hprod_neg : (∏ i : Fin (2 * k + 1), (-r i)) = -(∏ i : Fin (2 * k + 1), r i) := by
+        rw [Finset.prod_neg, Finset.card_univ, Fintype.card_fin]
+        have hodd : Odd (2 * k + 1) := ⟨k, rfl⟩
+        rw [hodd.neg_one_pow, neg_one_mul]
+      rw [hprod_neg, mul_neg, neg_neg]
+      have hden_ne : (∏ t : Fin (2 * k + 1), a t) ≠ 0 :=
+        ne_of_gt (Finset.prod_pos fun t _ => ha_pos t)
+      dsimp only [v0]
+      field_simp [hden_ne]
+      ring
+    have hD_eval_at : ∀ t : Fin (2 * k + 1), D.eval (-a t) = 0 := by
+      intro t
+      simp only [D, P_L, P_R, Polynomial.eval_sub, Polynomial.eval_add, Polynomial.eval_mul,
+        Polynomial.eval_neg, eval_sum_finset, Polynomial.eval_prod,
+        Polynomial.eval_C, Polynomial.eval_X]
+      have hterm1 : (∏ u : Fin (2 * k + 1), (a u + -a t)) = 0 :=
+        Finset.prod_eq_zero (Finset.mem_univ t) (by ring)
+      have hsum : (∑ u : Fin (2 * k + 1), (-A u / a u) * (-a t) *
+          (∏ q ∈ Finset.univ.erase u, (a q + -a t))) =
+          (-A t / a t) * (-a t) * (∏ q ∈ Finset.univ.erase t, (a q + -a t)) := by
+        rw [Finset.sum_eq_single t]
+        · intro u _ hut
+          have h0 : (∏ q ∈ Finset.univ.erase u, (a q + -a t)) = 0 :=
+            Finset.prod_eq_zero (Finset.mem_erase.mpr ⟨hut.symm, Finset.mem_univ t⟩) (by ring)
+          rw [h0, mul_zero]
+        · intro ht; exact absurd (Finset.mem_univ t) ht
+      rw [hterm1, mul_zero, zero_add, hsum]
+      have hprod_r : (∏ i : Fin (2 * k + 1), (-a t - r i)) =
+          -(∏ i : Fin (2 * k + 1), (a t + r i)) := by
+        have h1 : ∀ i : Fin (2 * k + 1), -a t - r i = -(a t + r i) := fun i => by ring
+        simp_rw [h1, Finset.prod_neg, Finset.card_univ, Fintype.card_fin]
+        have hodd : Odd (2 * k + 1) := ⟨k, rfl⟩
+        rw [hodd.neg_one_pow, neg_one_mul]
+      rw [hprod_r, mul_neg, neg_neg]
+      have hden_ne : (∏ q ∈ Finset.univ.erase t, (a q - a t)) ≠ 0 := by
+        rcases Nat.even_or_odd t.1 with hev | hodd
+        · exact ne_of_gt ((hdenom_sign t).1 hev)
+        · exact ne_of_lt ((hdenom_sign t).2 hodd)
+      have hat_ne : a t ≠ 0 := ne_of_gt (ha_pos t)
+      have hprod_eq : (∏ q ∈ Finset.univ.erase t, (a q + -a t)) =
+          (∏ q ∈ Finset.univ.erase t, (a q - a t)) := by
+        apply Finset.prod_congr rfl; intro q _; ring
+      rw [hprod_eq]
+      dsimp only [A]
+      field_simp [hat_ne, hden_ne]
+      ring
+    have hD_deg : D.natDegree ≤ 2 * k + 1 := by
+      have hR_monic : (∏ i : Fin (2 * k + 1), (Polynomial.X - Polynomial.C (r i))).Monic :=
+        Polynomial.monic_prod_of_monic _ _ fun i _ => Polynomial.monic_X_sub_C (r i)
+      have hR_deg : (∏ i : Fin (2 * k + 1), (Polynomial.X - Polynomial.C (r i))).natDegree =
+          2 * k + 1 := by
+        rw [Polynomial.natDegree_prod_of_monic _ _ (fun i _ => Polynomial.monic_X_sub_C (r i))]
+        simp
+      have hPR_monic :
+          ((Polynomial.X + Polynomial.C s) *
+            ∏ i : Fin (2 * k + 1), (Polynomial.X - Polynomial.C (r i))).Monic :=
+        (Polynomial.monic_X_add_C s).mul hR_monic
+      have hPR_deg :
+          ((Polynomial.X + Polynomial.C s) *
+            ∏ i : Fin (2 * k + 1), (Polynomial.X - Polynomial.C (r i))).natDegree =
+          2 * k + 2 := by
+        rw [Polynomial.natDegree_mul (Polynomial.monic_X_add_C s).ne_zero hR_monic.ne_zero,
+          Polynomial.natDegree_X_add_C s, hR_deg]
+        omega
+      have hQ_monic : (∏ t : Fin (2 * k + 1), (Polynomial.C (a t) + Polynomial.X)).Monic :=
+        Polynomial.monic_prod_of_monic _ _ fun t _ => by
+          simpa [add_comm] using Polynomial.monic_X_add_C (a t)
+      have hQ_deg :
+          (∏ t : Fin (2 * k + 1), (Polynomial.C (a t) + Polynomial.X)).natDegree = 2 * k + 1 := by
+        rw [Polynomial.natDegree_prod_of_monic _ _ (fun t _ => by
+          simpa [add_comm] using Polynomial.monic_X_add_C (a t))]
+        simp
+      have hD_split : D =
+          Polynomial.C v0 * (∏ t : Fin (2 * k + 1), (Polynomial.C (a t) + Polynomial.X)) +
+          (∑ t : Fin (2 * k + 1), Polynomial.C (-A t / a t) * Polynomial.X *
+            (∏ u ∈ Finset.univ.erase t, (Polynomial.C (a u) + Polynomial.X))) +
+          (((Polynomial.X + Polynomial.C s) *
+              ∏ i : Fin (2 * k + 1), (Polynomial.X - Polynomial.C (r i))) -
+            Polynomial.X * (∏ t : Fin (2 * k + 1), (Polynomial.C (a t) + Polynomial.X))) := by
+        dsimp only [D, P_L, P_R]; ring
+      rw [hD_split]
+      have hd1 : (Polynomial.C v0 *
+            ∏ t : Fin (2 * k + 1), (Polynomial.C (a t) + Polynomial.X)).natDegree ≤
+          2 * k + 1 := by
+        calc _ ≤ (Polynomial.C v0).natDegree +
+                (∏ t : Fin (2 * k + 1), (Polynomial.C (a t) + Polynomial.X)).natDegree :=
+                Polynomial.natDegree_mul_le
+          _ = 2 * k + 1 := by simp [hQ_deg]
+      have hd2 : (∑ t : Fin (2 * k + 1), Polynomial.C (-A t / a t) * Polynomial.X *
+            (∏ u ∈ Finset.univ.erase t, (Polynomial.C (a u) + Polynomial.X))).natDegree ≤
+          2 * k + 1 := by
+        refine (Polynomial.natDegree_sum_le _ _).trans ?_
+        rw [Finset.fold_max_le]
+        refine ⟨Nat.zero_le _, fun t _ => ?_⟩
+        have hQt_deg :
+            (∏ u ∈ Finset.univ.erase t, (Polynomial.C (a u) + Polynomial.X)).natDegree = 2 * k := by
+          rw [Polynomial.natDegree_prod_of_monic _ _ (fun u _ => by
+            simpa [add_comm] using Polynomial.monic_X_add_C (a u))]
+          simp [Finset.card_erase_of_mem (Finset.mem_univ t)]
+        calc _ ≤ (Polynomial.C (-A t / a t) * Polynomial.X).natDegree +
+                (∏ u ∈ Finset.univ.erase t, (Polynomial.C (a u) + Polynomial.X)).natDegree :=
+                Polynomial.natDegree_mul_le
+          _ ≤ ((Polynomial.C (-A t / a t)).natDegree + Polynomial.X.natDegree) + 2 * k := by
+                rw [hQt_deg]; exact Nat.add_le_add_right Polynomial.natDegree_mul_le _
+          _ ≤ 2 * k + 1 := by simp; omega
+      have hd3 : (((Polynomial.X + Polynomial.C s) *
+              ∏ i : Fin (2 * k + 1), (Polynomial.X - Polynomial.C (r i))) -
+            Polynomial.X * (∏ t : Fin (2 * k + 1), (Polynomial.C (a t) + Polynomial.X))).natDegree ≤
+          2 * k + 1 := by
+        let p1 := (Polynomial.X + Polynomial.C s) *
+          ∏ i : Fin (2 * k + 1), (Polynomial.X - Polynomial.C (r i))
+        let p2 := Polynomial.X * (∏ t : Fin (2 * k + 1), (Polynomial.C (a t) + Polynomial.X))
+        change (p1 - p2).natDegree ≤ 2 * k + 1
+        have hp2_monic : p2.Monic := Polynomial.monic_X.mul hQ_monic
+        have hp2_deg : p2.natDegree = 2 * k + 2 := by
+          dsimp only [p2]
+          rw [Polynomial.natDegree_X_mul hQ_monic.ne_zero, hQ_deg]
+        by_cases hsub : p1 - p2 = 0
+        · simp [hsub]
+        · have hlt : (p1 - p2).natDegree < 2 * k + 2 := by
+            have hle : (p1 - p2).natDegree ≤ 2 * k + 2 := by
+              calc (p1 - p2).natDegree ≤ max p1.natDegree p2.natDegree :=
+                    Polynomial.natDegree_sub_le _ _
+                _ = 2 * k + 2 := by rw [hPR_deg, hp2_deg, max_self]
+            refine lt_of_le_of_ne hle ?_
+            intro heq
+            have hlc : (p1 - p2).coeff (2 * k + 2) = 0 := by
+              rw [Polynomial.coeff_sub, ← hPR_deg, Polynomial.coeff_natDegree,
+                hPR_monic.leadingCoeff, hPR_deg, ← hp2_deg, Polynomial.coeff_natDegree,
+                hp2_monic.leadingCoeff, sub_self]
+            have hne0 : (p1 - p2).leadingCoeff ≠ 0 := Polynomial.leadingCoeff_ne_zero.mpr hsub
+            rw [Polynomial.leadingCoeff, heq] at hne0
+            exact hne0 hlc
+          omega
+      exact (Polynomial.natDegree_add_le _ _).trans
+        (max_le ((Polynomial.natDegree_add_le _ _).trans (max_le hd1 hd2)) hd3)
+    have hD_zero : D = 0 := by
+      by_contra hD_ne
+      let S : Finset ℝ := insert 0 (Finset.univ.image (fun t : Fin (2 * k + 1) => -a t))
+      have h0_not_mem : (0 : ℝ) ∉ Finset.univ.image (fun t : Fin (2 * k + 1) => -a t) := by
+        simp only [Finset.mem_image, Finset.mem_univ, true_and, not_exists]
+        intro t ht
+        linarith [ha_pos t]
+      have hS_card : S.card = 2 * k + 2 := by
+        rw [Finset.card_insert_of_notMem h0_not_mem, Finset.card_image_of_injective]
+        · simp
+        · intro t1 t2 h
+          exact ha_mono.injective (by linarith)
+      have hS_sub : S.val ⊆ D.roots := by
+        intro z hz
+        rw [Polynomial.mem_roots hD_ne, Polynomial.IsRoot.def]
+        have hz' : z ∈ S := hz
+        simp only [S, Finset.mem_insert, Finset.mem_image, Finset.mem_univ, true_and] at hz'
+        rcases hz' with rfl | ⟨t, rfl⟩
+        · exact hD_eval0
+        · exact hD_eval_at t
+      have hcard_le : S.card ≤ D.roots.card := by
+        have hnd : S.val.Nodup := S.nodup
+        exact Multiset.card_le_card (Multiset.le_iff_subset hnd |>.mpr hS_sub)
+      have hroots_le : D.roots.card ≤ D.natDegree := Polynomial.card_roots' D
+      omega
+    exact sub_eq_zero.mp hD_zero
+  have hf_eq : ∀ x : ℝ, 0 < x →
+      f x = -((x + s) * ∏ i : Fin (2 * k + 1), (x - r i)) /
+        (∏ t : Fin (2 * k + 1), (a t + x)) := by
+    intro x hx
+    have hQ_pos : 0 < ∏ t : Fin (2 * k + 1), (a t + x) :=
+      Finset.prod_pos fun t _ => add_pos (ha_pos t) hx
+    have hQ_ne : (∏ t : Fin (2 * k + 1), (a t + x)) ≠ 0 := ne_of_gt hQ_pos
+    have hsum_split : (∑ t : Fin (2 * k + 1), (-A t / a t) * x / (a t + x)) =
+        (∑ j : Fin k, v j * x / (K j + x)) - (∑ j : Fin (k + 1), w j * x / (M j + x)) := by
+      let e : Fin (k + 1) ⊕ Fin k ≃ Fin (2 * k + 1) :=
+        { toFun := Sum.elim (fun j => ⟨2 * j.1, by omega⟩) (fun j => ⟨2 * j.1 + 1, by omega⟩)
+          invFun := fun t => if h : t.1 % 2 = 0 then Sum.inl ⟨t.1 / 2, by omega⟩
+                             else Sum.inr ⟨t.1 / 2, by omega⟩
+          left_inv := fun q => by
+            cases q with
+            | inl j =>
+              have hmod : (2 * j.1) % 2 = 0 := by omega
+              simp [hmod]
+            | inr j =>
+              have hmod : (2 * j.1 + 1) % 2 ≠ 0 := by omega
+              have hdiv : (2 * j.1 + 1) / 2 = j.1 := by omega
+              simp [hmod, hdiv]
+          right_inv := fun t => by
+            by_cases h : t.1 % 2 = 0
+            · simp only [h, ↓reduceDIte, Sum.elim_inl]
+              ext; dsimp; omega
+            · simp only [h, ↓reduceDIte, Sum.elim_inr]
+              ext; dsimp; omega }
+      rw [← Equiv.sum_comp e, Fintype.sum_sum_type]
+      have hL : (∑ j : Fin (k + 1),
+            (-A ⟨2 * j.1, by omega⟩ / a ⟨2 * j.1, by omega⟩) * x /
+              (a ⟨2 * j.1, by omega⟩ + x)) =
+          -(∑ j : Fin (k + 1), w j * x / (M j + x)) := by
+        rw [← Finset.sum_neg_distrib]
+        apply Finset.sum_congr rfl
+        intro j _
+        dsimp only [w, M]; ring
+      have hR : (∑ j : Fin k,
+            (-A ⟨2 * j.1 + 1, by omega⟩ / a ⟨2 * j.1 + 1, by omega⟩) * x /
+              (a ⟨2 * j.1 + 1, by omega⟩ + x)) =
+          ∑ j : Fin k, v j * x / (K j + x) := by
+        apply Finset.sum_congr rfl
+        intro j _
+        dsimp only [v, K]; ring
+      change (∑ j : Fin (k + 1),
+          (-A ⟨2 * j.1, by omega⟩ / a ⟨2 * j.1, by omega⟩) * x /
+            (a ⟨2 * j.1, by omega⟩ + x)) +
+        (∑ j : Fin k,
+          (-A ⟨2 * j.1 + 1, by omega⟩ / a ⟨2 * j.1 + 1, by omega⟩) * x /
+            (a ⟨2 * j.1 + 1, by omega⟩ + x)) = _
+      rw [hL, hR]; ring
+    have hf_rewrite : f x = v0 - x + ∑ t : Fin (2 * k + 1), (-A t / a t) * x / (a t + x) := by
+      dsimp only [f, d]
+      rw [one_mul, hsum_split]
+      ring
+    rw [hf_rewrite, eq_div_iff hQ_ne]
+    have hev := congrArg (Polynomial.eval x) hPL_eq_PR
+    simp only [P_L, P_R, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_mul,
+      Polynomial.eval_neg, eval_sum_finset, Polynomial.eval_prod,
+      Polynomial.eval_C, Polynomial.eval_X] at hev
+    rw [← hev, add_mul, Finset.sum_mul]
+    congr 1
+    apply Finset.sum_congr rfl
+    intro t _
+    have hatx : a t + x ≠ 0 := by linarith [ha_pos t]
+    have hsplit_prod : (∏ u : Fin (2 * k + 1), (a u + x)) =
+        (a t + x) * (∏ q ∈ Finset.univ.erase t, (a q + x)) :=
+      (Finset.mul_prod_erase Finset.univ (fun u => a u + x) (Finset.mem_univ t)).symm
+    rw [hsplit_prod]
+    field_simp [hatx]
+  refine ⟨hf_eq, ?_, ?_⟩
+  · intro x hx
+    change f x = 0 ↔ ∃ i : Fin (2 * k + 1), x = r i
+    rw [hf_eq x hx]
+    have hQ_ne : (∏ t : Fin (2 * k + 1), (a t + x)) ≠ 0 :=
+      ne_of_gt (Finset.prod_pos (s := Finset.univ) fun t _ => add_pos (ha_pos t) hx)
+    have hxs_ne : x + s ≠ 0 := ne_of_gt (add_pos hx hs_pos)
+    rw [div_eq_zero_iff, neg_eq_zero, mul_eq_zero, Finset.prod_eq_zero_iff]
+    constructor
+    · rintro ((hxs0 | ⟨i, _, hi⟩) | hQ0)
+      · exact absurd hxs0 hxs_ne
+      · exact ⟨i, sub_eq_zero.mp hi⟩
+      · exact absurd hQ0 hQ_ne
+    · rintro ⟨i, rfl⟩
+      exact Or.inl (Or.inr ⟨i, Finset.mem_univ i, sub_self _⟩)
+  · intro i
+    let g : ℝ → ℝ := fun x =>
+      -((x + s) * ∏ j : Fin (2 * k + 1), (x - r j)) / (∏ t : Fin (2 * k + 1), (a t + x))
+    have hfg_nhds : f =ᶠ[nhds (r i)] g := by
+      filter_upwards [lt_mem_nhds (hr_pos i)] with x hx
+      exact hf_eq x hx
+    rw [hfg_nhds.deriv_eq]
+    let h : ℝ → ℝ := fun x =>
+      -((x + s) * ∏ j ∈ Finset.univ.erase i, (x - r j)) / (∏ t : Fin (2 * k + 1), (a t + x))
+    have hg_eq : g = fun x => (x - r i) * h x := by
+      ext x
+      dsimp only [g, h]
+      rw [← Finset.mul_prod_erase Finset.univ (fun j => x - r j) (Finset.mem_univ i)]
+      ring
+    have hQ_pos : 0 < ∏ t : Fin (2 * k + 1), (a t + r i) :=
+      Finset.prod_pos (s := Finset.univ) fun t _ => add_pos (ha_pos t) (hr_pos i)
+    have hh_cont : ContinuousAt h (r i) := by
+      dsimp only [h]
+      have hnum : ContinuousAt
+          (fun x : ℝ => -((x + s) * ∏ j ∈ Finset.univ.erase i, (x - r j))) (r i) := by
+        fun_prop
+      have hden : ContinuousAt (fun x : ℝ => ∏ t : Fin (2 * k + 1), (a t + x)) (r i) := by
+        fun_prop
+      exact hnum.div hden (ne_of_gt hQ_pos)
+    have hderiv_g : HasDerivAt g (h (r i)) (r i) := by
+      rw [hg_eq]
+      rw [hasDerivAt_iff_tendsto_slope_zero]
+      have hsim : (fun t : ℝ => t⁻¹ • (((r i + t - r i) * h (r i + t)) - (r i - r i) * h (r i))) =ᶠ[nhdsWithin 0 {(0 : ℝ)}ᶜ]
+          fun t : ℝ => h (r i + t) := by
+        filter_upwards [self_mem_nhdsWithin] with t ht
+        have ht' : t ≠ 0 := ht
+        simp only [smul_eq_mul, add_sub_cancel_left, sub_self, zero_mul, sub_zero]
+        field_simp [ht']
+      rw [Filter.tendsto_congr' hsim]
+      have hh0 : ContinuousAt h (r i + 0) := by simpa using hh_cont
+      have hcomp : ContinuousAt (fun t : ℝ => h (r i + t)) 0 :=
+        hh0.comp (by fun_prop : ContinuousAt (fun t : ℝ => r i + t) 0)
+      simpa using hcomp.tendsto.mono_left nhdsWithin_le_nhds
+    rw [hderiv_g.deriv]
+    let Rlt : Finset (Fin (2 * k + 1)) := Finset.univ.filter (fun j => j < i)
+    let Rgt : Finset (Fin (2 * k + 1)) := Finset.univ.filter (fun j => i < j)
+    have hdisj : Disjoint Rlt Rgt := by
+      rw [Finset.disjoint_left]; intro j h1 h2
+      simp only [Rlt, Rgt, Finset.mem_filter, Finset.mem_univ, true_and] at h1 h2
+      exact lt_asymm h1 h2
+    have hunion : Finset.univ.erase i = Rlt ∪ Rgt := by
+      ext j
+      simp only [Finset.mem_erase, Finset.mem_univ, and_true, Finset.mem_union,
+        Rlt, Rgt, Finset.mem_filter, true_and]
+      exact ne_iff_lt_or_gt
+    have hRlt_pos : 0 < ∏ j ∈ Rlt, (r i - r j) :=
+      Finset.prod_pos fun j hj => by
+        simp only [Rlt, Finset.mem_filter, Finset.mem_univ, true_and] at hj
+        exact sub_pos.mpr (hr_mono hj)
+    have hRgt_eq : ∏ j ∈ Rgt, (r i - r j) =
+        (-1 : ℝ) ^ Rgt.card * ∏ j ∈ Rgt, (r j - r i) := by
+      rw [← Finset.prod_const, ← Finset.prod_mul_distrib]
+      apply Finset.prod_congr rfl; intro j _; ring
+    have hRgt_abs_pos : 0 < ∏ j ∈ Rgt, (r j - r i) :=
+      Finset.prod_pos fun j hj => by
+        simp only [Rgt, Finset.mem_filter, Finset.mem_univ, true_and] at hj
+        exact sub_pos.mpr (hr_mono hj)
+    have hRgt_card : Rgt.card = 2 * k - i.1 := by
+      have hbij : Rgt.card = (Finset.range (2 * k - i.1)).card := by
+        apply Finset.card_bij (fun j _ => j.1 - i.1 - 1)
+        · intro j hj
+          simp only [Rgt, Finset.mem_filter, Finset.mem_univ, true_and] at hj
+          rw [Finset.mem_range]; omega
+        · intro j1 hj1 j2 hj2 h
+          simp only [Rgt, Finset.mem_filter, Finset.mem_univ, true_and] at hj1 hj2
+          exact Fin.ext (by omega)
+        · intro m hm
+          rw [Finset.mem_range] at hm
+          have hi2 := i.2
+          refine ⟨⟨i.1 + m + 1, by omega⟩, ?_, by dsimp only; omega⟩
+          simp only [Rgt, Finset.mem_filter, Finset.mem_univ, true_and]
+          exact Fin.mk_lt_mk.mpr (by omega)
+      rw [hbij, Finset.card_range]
+    have hris_pos : 0 < r i + s := add_pos (hr_pos i) hs_pos
+    dsimp only [h]
+    rw [hunion, Finset.prod_union hdisj, hRgt_eq, hRgt_card]
+    constructor
+    · intro hev
+      have hi2 := i.2
+      have hev' : Even (2 * k - i.1) := by
+        rcases hev with ⟨m, hm⟩
+        refine ⟨k - m, by omega⟩
+      rw [hev'.neg_one_pow, one_mul]
+      exact div_neg_of_neg_of_pos
+        (neg_neg_of_pos (mul_pos hris_pos (mul_pos hRlt_pos hRgt_abs_pos))) hQ_pos
+    · intro hodd
+      have hi2 := i.2
+      have hodd' : Odd (2 * k - i.1) := by
+        rcases hodd with ⟨m, hm⟩
+        refine ⟨k - m - 1, by omega⟩
+      rw [hodd'.neg_one_pow]
+      have hpos_num :
+          0 < -((r i + s) * ((∏ j ∈ Rlt, (r i - r j)) * (-1 * ∏ j ∈ Rgt, (r j - r i)))) := by
+        have := mul_pos hris_pos (mul_pos hRlt_pos hRgt_abs_pos)
+        nlinarith
+      exact div_pos hpos_num hQ_pos
+
+/-- Unified exact realization of `μ_MM(m) = 2 * ⌊m/2⌋ + 1` for EVERY `m : ℕ` (both even and odd,
+    including `m = 0` and `m = 1`), using `m` strictly active (`c_t ≠ 0`) Michaelis-Menten channels
+    with alternating exponential stability (`⌊m/2⌋ + 1` stable, `⌊m/2⌋` unstable). Paired with
+    `mm_1species_sharp_upper_bound`, this formally establishes `μ_MM(m) = 2 * ⌊m/2⌋ + 1` for all
+    `m : ℕ`. -/
+theorem mm_1species_exact_all_m (m : ℕ) :
+    ∃ (v0 d : ℝ) (c K : Fin m → ℝ) (r : Fin (2 * (m / 2) + 1) → ℝ),
+      0 < v0 ∧ 0 < d ∧ (∀ t, 0 < K t) ∧ (∀ t, c t ≠ 0) ∧
+      (∀ i, 0 < r i) ∧ StrictMono r ∧
+      (∀ x : ℝ, 0 < x → (mmRHS v0 d c K x = 0 ↔ ∃ i, x = r i)) ∧
+      (∀ i : Fin (2 * (m / 2) + 1),
+        (Even i.1 → deriv (mmRHS v0 d c K) (r i) < 0) ∧
+        (Odd i.1 → 0 < deriv (mmRHS v0 d c K) (r i))) := by
+  rcases Nat.even_or_odd' m with ⟨k, rfl | rfl⟩
+  · -- Even `m = 2 * k`:
+    have hkdiv : (2 * k) / 2 = k := by omega
+    rw [hkdiv]
+    cases k with
+    | zero =>
+      refine ⟨1, 1, Fin.elim0, Fin.elim0, fun _ => 1, by norm_num, by norm_num,
+        fun t => Fin.elim0 t, fun t => Fin.elim0 t, fun _ => by norm_num,
+        fun i j h => by exfalso; have := i.2; have := j.2; have : i.1 < j.1 := h; omega, ?_, ?_⟩
+      · intro x _
+        simp only [mmRHS, Finset.univ_eq_empty, Finset.sum_empty, add_zero, one_mul]
+        constructor
+        · intro hx; exact ⟨⟨0, by omega⟩, by linarith⟩
+        · rintro ⟨_, rfl⟩; norm_num
+      · intro i
+        have hf_eq : mmRHS (m := 0) 1 1 Fin.elim0 Fin.elim0 = fun x => 1 - x := by
+          ext x
+          simp only [mmRHS, Finset.univ_eq_empty, Finset.sum_empty, add_zero, one_mul]
+        rw [hf_eq]
+        constructor
+        · intro _
+          have hd : HasDerivAt (fun x : ℝ => 1 - x) (-1) 1 := by
+            simpa using (hasDerivAt_const (1 : ℝ) (1 : ℝ)).sub (hasDerivAt_id (1 : ℝ))
+          rw [hd.deriv]; norm_num
+        · rintro ⟨n, hn⟩
+          have := i.2
+          omega
+    | succ k' =>
+      let k : ℕ := k' + 1
+      have hk : 1 ≤ k := Nat.succ_le_succ (Nat.zero_le k')
+      let a : Fin (2 * k) → ℝ := fun t => (t.1 : ℝ) + 1
+      let r : Fin (2 * k + 1) → ℝ := fun i => (i.1 : ℝ) + 1
+      have ha_pos : ∀ t : Fin (2 * k), 0 < a t := fun t => by dsimp [a]; positivity
+      have ha_mono : StrictMono a := fun t1 t2 h => by
+        dsimp [a]; exact add_lt_add_right (Nat.cast_lt.mpr h) 1
+      have hr_pos : ∀ i : Fin (2 * k + 1), 0 < r i := fun i => by dsimp [r]; positivity
+      have hr_mono : StrictMono r := fun i1 i2 h => by
+        dsimp [r]; exact add_lt_add_right (Nat.cast_lt.mpr h) 1
+      rcases mm_1species_general_2k_plus_1 k hk a ha_pos ha_mono r hr_pos hr_mono with
+        ⟨v0, d, v, w, hv0, hd, hv, hw, _, hroots, hderiv⟩
+      let c : Fin (2 * k) → ℝ := fun t =>
+        if h : t.1 % 2 = 0 then -w ⟨t.1 / 2, by omega⟩ else v ⟨t.1 / 2, by omega⟩
+      have hc_ne : ∀ t : Fin (2 * k), c t ≠ 0 := by
+        intro t
+        dsimp only [c]
+        split_ifs with h
+        · exact ne_of_lt (neg_lt_zero.mpr (hw _))
+        · exact ne_of_gt (hv _)
+      have hfun_eq : mmRHS v0 d c a =
+          fun x => v0 - d * x + (∑ j : Fin k, v j * x / (a ⟨2 * j.1 + 1, by omega⟩ + x)) -
+            (∑ j : Fin k, w j * x / (a ⟨2 * j.1, by omega⟩ + x)) := by
+        ext x
+        dsimp only [mmRHS]
+        let e : Fin k ⊕ Fin k ≃ Fin (2 * k) :=
+          { toFun := Sum.elim (fun j => ⟨2 * j.1, by omega⟩) (fun j => ⟨2 * j.1 + 1, by omega⟩)
+            invFun := fun t => if h : t.1 % 2 = 0 then Sum.inl ⟨t.1 / 2, by omega⟩
+                               else Sum.inr ⟨t.1 / 2, by omega⟩
+            left_inv := fun q => by
+              cases q with
+              | inl j =>
+                have hmod : (2 * j.1) % 2 = 0 := by omega
+                simp [hmod]
+              | inr j =>
+                have hmod : (2 * j.1 + 1) % 2 ≠ 0 := by omega
+                have hdiv : (2 * j.1 + 1) / 2 = j.1 := by omega
+                simp [hmod, hdiv]
+            right_inv := fun t => by
+              by_cases h : t.1 % 2 = 0
+              · simp only [h, ↓reduceDIte, Sum.elim_inl]
+                ext; dsimp; omega
+              · simp only [h, ↓reduceDIte, Sum.elim_inr]
+                ext; dsimp; omega }
+        have hsum : (∑ t : Fin (2 * k), c t * x / (a t + x)) =
+            (∑ j : Fin k, v j * x / (a ⟨2 * j.1 + 1, by omega⟩ + x)) -
+              (∑ j : Fin k, w j * x / (a ⟨2 * j.1, by omega⟩ + x)) := by
+          rw [← Equiv.sum_comp e, Fintype.sum_sum_type]
+          have hL : (∑ j : Fin k,
+                c ⟨2 * j.1, by omega⟩ * x / (a ⟨2 * j.1, by omega⟩ + x)) =
+              -(∑ j : Fin k, w j * x / (a ⟨2 * j.1, by omega⟩ + x)) := by
+            rw [← Finset.sum_neg_distrib]
+            apply Finset.sum_congr rfl
+            intro j _
+            have hmod : (2 * j.1) % 2 = 0 := by omega
+            have hdiv : (2 * j.1) / 2 = j.1 := by omega
+            dsimp only [c]
+            simp only [hmod, ↓reduceDIte]
+            have hidx : (⟨(2 * j.1) / 2, by omega⟩ : Fin k) = j := Fin.ext hdiv
+            rw [hidx]; ring
+          have hR : (∑ j : Fin k,
+                c ⟨2 * j.1 + 1, by omega⟩ * x / (a ⟨2 * j.1 + 1, by omega⟩ + x)) =
+              ∑ j : Fin k, v j * x / (a ⟨2 * j.1 + 1, by omega⟩ + x) := by
+            apply Finset.sum_congr rfl
+            intro j _
+            have hmod : (2 * j.1 + 1) % 2 ≠ 0 := by omega
+            have hdiv : (2 * j.1 + 1) / 2 = j.1 := by omega
+            dsimp only [c]
+            simp only [hmod, ↓reduceDIte]
+            have hidx : (⟨(2 * j.1 + 1) / 2, by omega⟩ : Fin k) = j := Fin.ext hdiv
+            rw [hidx]
+          change (∑ j : Fin k, c ⟨2 * j.1, by omega⟩ * x / (a ⟨2 * j.1, by omega⟩ + x)) +
+            (∑ j : Fin k, c ⟨2 * j.1 + 1, by omega⟩ * x / (a ⟨2 * j.1 + 1, by omega⟩ + x)) = _
+          rw [hL, hR]; ring
+        rw [hsum]; ring
+      refine ⟨v0, d, c, a, r, hv0, hd, ha_pos, hc_ne, hr_pos, hr_mono, ?_, ?_⟩
+      · intro x hx
+        rw [hfun_eq]
+        exact hroots x hx
+      · intro i
+        rw [hfun_eq]
+        exact hderiv i
+  · -- Odd `m = 2 * k + 1`:
+    have hkdiv : (2 * k + 1) / 2 = k := by omega
+    rw [hkdiv]
+    let a : Fin (2 * k + 1) → ℝ := fun t => (t.1 : ℝ) + 1
+    let r : Fin (2 * k + 1) → ℝ := fun i => (i.1 : ℝ) + 1
+    let s : ℝ := (2 * k + 2 : ℝ)
+    have ha_pos : ∀ t : Fin (2 * k + 1), 0 < a t := fun t => by dsimp [a]; positivity
+    have ha_mono : StrictMono a := fun t1 t2 h => by
+      dsimp [a]; exact add_lt_add_right (Nat.cast_lt.mpr h) 1
+    have hr_pos : ∀ i : Fin (2 * k + 1), 0 < r i := fun i => by dsimp [r]; positivity
+    have hr_mono : StrictMono r := fun i1 i2 h => by
+      dsimp [r]; exact add_lt_add_right (Nat.cast_lt.mpr h) 1
+    have hs : ∀ t : Fin (2 * k + 1), a t < s := fun t => by
+      dsimp only [a, s]
+      have ht : t.1 < 2 * k + 1 := t.2
+      have hcast : (t.1 : ℝ) < ((2 * k + 1 : ℕ) : ℝ) := Nat.cast_lt.mpr ht
+      push_cast at hcast
+      linarith
+    rcases mm_1species_general_2k_plus_1_odd k a ha_pos ha_mono r hr_pos hr_mono s hs with
+      ⟨v0, d, v, w, hv0, hd, hv, hw, _, hroots, hderiv⟩
+    let c : Fin (2 * k + 1) → ℝ := fun t =>
+      if h : t.1 % 2 = 0 then -w ⟨t.1 / 2, by omega⟩ else v ⟨t.1 / 2, by omega⟩
+    have hc_ne : ∀ t : Fin (2 * k + 1), c t ≠ 0 := by
+      intro t
+      dsimp only [c]
+      split_ifs with h
+      · exact ne_of_lt (neg_lt_zero.mpr (hw _))
+      · exact ne_of_gt (hv _)
+    have hfun_eq : mmRHS v0 d c a =
+        fun x => v0 - d * x + (∑ j : Fin k, v j * x / (a ⟨2 * j.1 + 1, by omega⟩ + x)) -
+          (∑ j : Fin (k + 1), w j * x / (a ⟨2 * j.1, by omega⟩ + x)) := by
+      ext x
+      dsimp only [mmRHS]
+      let e : Fin (k + 1) ⊕ Fin k ≃ Fin (2 * k + 1) :=
+        { toFun := Sum.elim (fun j => ⟨2 * j.1, by omega⟩) (fun j => ⟨2 * j.1 + 1, by omega⟩)
+          invFun := fun t => if h : t.1 % 2 = 0 then Sum.inl ⟨t.1 / 2, by omega⟩
+                             else Sum.inr ⟨t.1 / 2, by omega⟩
+          left_inv := fun q => by
+            cases q with
+            | inl j =>
+              have hmod : (2 * j.1) % 2 = 0 := by omega
+              simp [hmod]
+            | inr j =>
+              have hmod : (2 * j.1 + 1) % 2 ≠ 0 := by omega
+              have hdiv : (2 * j.1 + 1) / 2 = j.1 := by omega
+              simp [hmod, hdiv]
+          right_inv := fun t => by
+            by_cases h : t.1 % 2 = 0
+            · simp only [h, ↓reduceDIte, Sum.elim_inl]
+              ext; dsimp; omega
+            · simp only [h, ↓reduceDIte, Sum.elim_inr]
+              ext; dsimp; omega }
+      have hsum : (∑ t : Fin (2 * k + 1), c t * x / (a t + x)) =
+          (∑ j : Fin k, v j * x / (a ⟨2 * j.1 + 1, by omega⟩ + x)) -
+            (∑ j : Fin (k + 1), w j * x / (a ⟨2 * j.1, by omega⟩ + x)) := by
+        rw [← Equiv.sum_comp e, Fintype.sum_sum_type]
+        have hL : (∑ j : Fin (k + 1),
+              c ⟨2 * j.1, by omega⟩ * x / (a ⟨2 * j.1, by omega⟩ + x)) =
+            -(∑ j : Fin (k + 1), w j * x / (a ⟨2 * j.1, by omega⟩ + x)) := by
+          rw [← Finset.sum_neg_distrib]
+          apply Finset.sum_congr rfl
+          intro j _
+          have hmod : (2 * j.1) % 2 = 0 := by omega
+          have hdiv : (2 * j.1) / 2 = j.1 := by omega
+          dsimp only [c]
+          simp only [hmod, ↓reduceDIte]
+          have hidx : (⟨(2 * j.1) / 2, by omega⟩ : Fin (k + 1)) = j := Fin.ext hdiv
+          rw [hidx]; ring
+        have hR : (∑ j : Fin k,
+              c ⟨2 * j.1 + 1, by omega⟩ * x / (a ⟨2 * j.1 + 1, by omega⟩ + x)) =
+            ∑ j : Fin k, v j * x / (a ⟨2 * j.1 + 1, by omega⟩ + x) := by
+          apply Finset.sum_congr rfl
+          intro j _
+          have hmod : (2 * j.1 + 1) % 2 ≠ 0 := by omega
+          have hdiv : (2 * j.1 + 1) / 2 = j.1 := by omega
+          dsimp only [c]
+          simp only [hmod, ↓reduceDIte]
+          have hidx : (⟨(2 * j.1 + 1) / 2, by omega⟩ : Fin k) = j := Fin.ext hdiv
+          rw [hidx]
+        change (∑ j : Fin (k + 1), c ⟨2 * j.1, by omega⟩ * x / (a ⟨2 * j.1, by omega⟩ + x)) +
+          (∑ j : Fin k, c ⟨2 * j.1 + 1, by omega⟩ * x / (a ⟨2 * j.1 + 1, by omega⟩ + x)) = _
+        rw [hL, hR]; ring
+      rw [hsum]; ring
+    refine ⟨v0, d, c, a, r, hv0, hd, ha_pos, hc_ne, hr_pos, hr_mono, ?_, ?_⟩
+    · intro x hx
+      rw [hfun_eq]
+      exact hroots x hx
+    · intro i
+      rw [hfun_eq]
+      exact hderiv i
+
 /-! ### 3. Minimal integer 4-channel tristable witness (`{1, 2, 3, 4, 5}`) + 4 exact folds -/
 
 /-- Exact integer 4-channel Michaelis-Menten ODE (`v0` parameterized; default `v0 = 5`). -/

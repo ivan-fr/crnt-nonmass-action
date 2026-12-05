@@ -57,7 +57,7 @@ functions $x^h/(K^h+x^h)$ with $h \in \R_{>0}$, or multi-channel rational
 Michaelis--Menten dynamics. We establish sharp multistability thresholds,
 certified high-multiplicity witnesses (including 4D tetrastability and
 non-integer quadrastability), and certified nondegenerate saddle-node (fold)
-bifurcations across all three non-mass-action kinetic families, with all $31$
+bifurcations across all three non-mass-action kinetic families, with all $33$
 exported theorems machine-checked in Lean~4.36.0 (Mathlib~\texttt{v4.36.0})
 directly on \texttt{Real.exp}, \texttt{Real.rpow}, and Mathlib's Fr\'echet
 derivative \texttt{fderiv} using only the three standard axioms
@@ -88,14 +88,16 @@ exponent $h = 3/2$ via $2$D $\ell_\infty$-Krawczyk contraction (plus a
 250-digit witness at $h = 5/4$);
 (3) for one-species pure Michaelis--Menten networks ($h = 1$, zero
 cooperativity) with $m$ channels, we prove the exact universal maximum
-$2\lfloor m/2 \rfloor + 1$ for \emph{every} $m \in \N$ --- combining a
-general polynomial parity upper bound (formally certifying minimality of
-$m = 4$ for tristability and $m = 6$ for tetrastability) with a general
-constructive partial-fraction theorem realizing exactly $2k+1$ positive
-steady states with alternating stability for every $k \ge 1$ using $m = 2k$
-channels --- together with minimal integer witnesses for $m = 4$ (exactly
-$5$ steady states $\{1,\dots,5\}$ and $4$ nondegenerate folds) and $m = 6$
-(exactly $7$ steady states $\{1,\dots,7\}$).
+$\mu_{\mathrm{MM}}(m) = 2\lfloor m/2 \rfloor + 1$ for \emph{every} $m \in \N$
+in Lean~4 on both sides --- combining a general polynomial parity upper bound
+(formally certifying minimality of $m = 4$ for tristability and $m = 6$ for
+tetrastability) with constructive partial-fraction realizations for both even
+$m = 2k$ and odd $m = 2k+1$ (appending one auxiliary negative root $-s$ with
+$s > \max_t a_t$ so all $m$ channel rates are strictly nonzero, unified into
+an all-$m$ theorem for every $m \in \N$ with alternating stability) ---
+together with minimal integer witnesses for $m = 4$ (exactly $5$ steady states
+$\{1,\dots,5\}$ and $4$ nondegenerate folds) and $m = 6$ (exactly $7$ steady
+states $\{1,\dots,7\}$).
 \end{abstract}
 
 \maketitle
@@ -146,12 +148,19 @@ certified here:
     reactions $A \to B \to C$, Balakotaiah and
     Luss~\cite{BalakotaiahLuss1982,BalakotaiahLuss1982b} applied singularity
     theory to establish exact multiplicity criteria and up to five steady
-    states. Here we give the first machine-checked Lean~4 proofs directly on
-    \texttt{Real.exp} and \texttt{fderiv} for the 1D, 3D, and 4D consecutive
-    models, including certified 4D tetrastability ($A \to B \to C \to D$,
-    at least $7$ steady states with $4\times 4$ Routh--Hurwitz stability)
-    and all $12$ nondegenerate saddle-node folds (simple zero eigenvalue,
-    nonvanishing quadratic curvature, and parameter transversality).
+    states. For general multi-reaction and consecutive non-isothermal CSTR
+    networks, the existence of higher odd multiplicities --- including up to
+    seven steady states --- was already established in the chemical
+    engineering singularity-theory literature of the 1980s by Balakotaiah and
+    Luss~\cite{BalakotaiahLuss1983,BalakotaiahLuss1984} and by Farr and
+    Aris~\cite{FarrAris1986}. Our contribution here is not to claim seven
+    steady states as a new physical phenomenon, but to provide the first
+    machine-checked Lean~4 proofs directly on \texttt{Real.exp} and
+    \texttt{fderiv} for the 1D, 3D, and 4D consecutive models, including
+    certified 4D tetrastability ($A \to B \to C \to D$, at least $7$ steady
+    states with $4\times 4$ Routh--Hurwitz stability) and all $12$
+    nondegenerate saddle-node folds (simple zero eigenvalue, nonvanishing
+    quadratic curvature, and parameter transversality).
   \item \emph{Hill MISA networks:} multistability (tristability and
     quadrastability) of the two-gene MISA switch for integer Hill
     cooperativity $h \ge 2$ was studied numerically and via nullcline
@@ -165,9 +174,11 @@ certified here:
     \texttt{Real.rpow}.
   \item \emph{Pure Michaelis--Menten ($h = 1$) networks:} we prove the
     exact universal maximum $\mu_{\mathrm{MM}}(m) = 2\lfloor m/2 \rfloor + 1$
-    for all $m \in \N$ (both the general polynomial parity obstruction and
-    the constructive partial-fraction realization), formally certifying
-    minimality of $m = 4$ for tristability and $m = 6$ for tetrastability.
+    for all $m \in \N$ completely inside Lean~4 (the general polynomial
+    parity obstruction together with exact partial-fraction realizations for
+    every even $m = 2k$, every odd $m = 2k+1$, and $m = 0$ with all $m$
+    channel rates strictly nonzero), formally certifying minimality of
+    $m = 4$ for tristability and $m = 6$ for tetrastability.
   \item \emph{Exact versus lower-bound counts:} in Lean~4, the steady-state
     counts are proved \emph{exact} (no other positive equilibria exist) for
     1D Arrhenius ($= 3$) and for every Michaelis--Menten construction
@@ -181,7 +192,7 @@ certified here:
 
 \begin{table}[ht]
 \centering
-\caption{Summary of main results and $31$ audited Lean~4.36.0 theorems across
+\caption{Summary of main results and $33$ audited Lean~4.36.0 theorems across
 all three non-mass-action kinetic families. All folds certify equilibrium,
 simple zero eigenvalue, quadratic nondegeneracy, and parameter transversality.}
 \label{tab:overview}
@@ -195,7 +206,7 @@ Arrhenius 1D ($A \to B$) & $\le 3$ roots; cusp threshold & $= 3$ ($2$S, $1$U) & 
 Arrhenius 3D ($A \to B \to C$) & Schur det identity & $\ge 5$ ($3$S, $2$U; 3D RH) & $4$ nondeg.\ 3D folds \\
 Arrhenius 4D ($A \to B \to C \to D$) & Schur det identity & $\ge 7$ ($4$S, $3$U; 4D RH) & $6$ nondeg.\ 4D folds \\
 Hill MISA ($h \in \R_{>0}$) & Multistab.\ $\iff h > 1$ & $\ge 9$ at $h = 3/2$ ($4$S, $5$U) & $a_{\mathrm{fold}} < a_0$; $2$ 2D folds \\
-Michaelis--Menten ($h = 1$) & $\le 2\lfloor m/2 \rfloor + 1$ $\forall m \in \N$ & $= 2k+1$ $\forall k$; $m=4,6$ & $4$ nondeg.\ folds ($m = 4$) \\
+Michaelis--Menten ($h = 1$) & $\le 2\lfloor m/2 \rfloor + 1$ $\forall m \in \N$ & $= 2\lfloor m/2 \rfloor + 1$ $\forall m \in \N$ & $4$ nondeg.\ folds ($m = 4$) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -328,8 +339,8 @@ $G = G' = G'' = 0$ and $G'''(4/3) = 81/8$.
 
 For $n \in \{2, 3\}$ consecutive irreversible Arrhenius reactions
 $A_1 \to A_2 \to \dots \to A_{n+1}$ in a non-isothermal
-CSTR~\cite{BalakotaiahLuss1982,BalakotaiahLuss1982b}, the full
-$(n+1)$-dimensional ODE system
+CSTR~\cite{BalakotaiahLuss1982,BalakotaiahLuss1982b,BalakotaiahLuss1983,BalakotaiahLuss1984,FarrAris1986},
+the full $(n+1)$-dimensional ODE system
 for $(x_1, \dots, x_n, T) \in \R_{>0}^{n+1}$ is
 \begin{align}
   \dot x_1 &= 1 - x_1 - a_1(T) x_1, \nonumber \\
@@ -591,8 +602,10 @@ $d > 0$, and channel parameters $v_i, K_i, w_j, M_j > 0$.
     particular, $m \le 1 \Rightarrow \le 1$, $m \le 3 \Rightarrow \le 3$
     (tristability requires $m \ge 4$), and $m \le 5 \Rightarrow \le 5$
     (tetrastability requires $m \ge 6$).
-  \item (\lean{mm_1species_general_2k_plus_1}) For every integer
-    $k \ge 1$, every strictly increasing choice of $2k$ positive constants
+  \item (\lean{mm_1species_general_2k_plus_1},
+    \lean{mm_1species_general_2k_plus_1_odd},
+    \lean{mm_1species_exact_all_m}) For every integer $k \ge 1$, every
+    strictly increasing choice of $2k$ positive constants
     $0 < M_1 < K_1 < \dots < M_k < K_k$, and every strictly increasing
     choice of $2k+1$ positive targets $0 < r_1 < \dots < r_{2k+1}$, there
     exist strictly positive rates $v_0, d, v_j, w_j > 0$ such that
@@ -601,10 +614,25 @@ $d > 0$, and channel parameters $v_i, K_i, w_j, M_j > 0$.
       = -\frac{\prod_{i=1}^{2k+1} (x - r_i)}{\prod_{j=1}^k (M_j + x)(K_j + x)}
       \qquad \forall x > 0.
     \]
-    Consequently, $\{r_1, \dots, r_{2k+1}\}$ is the exact set of positive
-    steady states, with alternating exponential stability ($k+1$ stable,
-    $k$ unstable), establishing the exact maximum
-    $\mu_{\mathrm{MM}}(m) = 2\lfloor m/2 \rfloor + 1$ for all $m \in \N$.
+    Likewise, for every odd channel count $m = 2k + 1$ ($k \ge 0$), every
+    strictly increasing choice of $2k+1$ positive constants
+    $0 < a_0 < \dots < a_{2k}$, every strictly increasing choice of $2k+1$
+    positive targets $0 < r_1 < \dots < r_{2k+1}$, and any shift
+    $s > a_{2k}$, there exist strictly positive rates $v_0, d > 0$,
+    $w_0, \dots, w_k > 0$ (inhibition), and $v_0, \dots, v_{k-1} > 0$
+    (activation) such that
+    \[
+      f_{\mathrm{MM}}(x)
+      = -\frac{(x + s)\prod_{i=1}^{2k+1} (x - r_i)}{\prod_{t=0}^{2k} (a_t + x)}
+      \qquad \forall x > 0.
+    \]
+    In both parities (and trivially for $m = 0$ via $\dot x = 1 - x$),
+    $\{r_1, \dots, r_{2k+1}\}$ is the exact set of positive steady states
+    with strictly alternating exponential stability ($k+1$ stable, $k$
+    unstable) and all $m$ channel rates strictly nonzero, formally
+    establishing the exact universal maximum
+    $\mu_{\mathrm{MM}}(m) = 2\lfloor m/2 \rfloor + 1$ for \emph{every}
+    $m \in \N$.
   \item (\lean{mm_1species_m4_tristable_5_and_folds} and
     \lean{mm_1species_m6_tetrastable_7}) The provably minimal integer
     witnesses
@@ -634,17 +662,28 @@ leading-coefficient matching would force
 $P(x) = -d \prod_{j=1}^{2k} (x - r_j)$, whence
 $P(0) = -d (-1)^{2k} \prod_{j=1}^{2k} r_j < 0$, contradicting $P(0) > 0$.
 
-(2) Write $a_0 < a_1 < \dots < a_{2k-1}$ for the interleaved poles
-$M_1 < K_1 < \dots < M_k < K_k$ and take $d = 1$,
+(2) For even $m = 2k$ ($k \ge 1$), write $a_0 < a_1 < \dots < a_{2k-1}$ for
+the interleaved poles $M_1 < K_1 < \dots < M_k < K_k$ and take $d = 1$,
 $v_0 = (\prod r_i)/(\prod a_t) > 0$. The residue of
 $R(x) = -\prod(x - r_i)/\prod(a_t + x)$ at $x = -a_t$ is
-$A_t = \prod(a_t + r_i)/\prod_{s \neq t}(a_s - a_t)$, which alternates
+$A_t = \prod(a_t + r_i)/\prod_{u \neq t}(a_u - a_t)$, which alternates
 strictly in sign as $(-1)^t$. Rewriting
 $A_t/(a_t + x) = A_t/a_t - (A_t/a_t) x/(a_t + x)$ assigns strictly
 positive inhibition rates $w_j = A_{2j}/M_j > 0$ and activation rates
 $v_j = -A_{2j+1}/K_j > 0$, while degree counting at the $2k+1$ distinct
 points $\{0, -a_0, \dots, -a_{2k-1}\}$ establishes the exact polynomial
-identity.
+identity. For odd $m = 2k + 1$ ($k \ge 0$), appending the single strictly
+positive factor $(x + s)$ with $s > a_{2k}$ preserves $d = 1$, gives
+$v_0 = s(\prod r_i)/(\prod a_t) > 0$, multiplies each numerator by
+$s - a_t > 0$ so all $2k + 1$ residues $A_t = (s - a_t)\prod(a_t + r_i)/\prod_{u \neq t}(a_u - a_t)$
+still strictly alternate in sign as $(-1)^t$ ($k + 1$ strictly positive
+inhibition channels and $k$ strictly positive activation channels, without
+requiring a negligible perturbation channel), cancels the degree-$(2k+2)$
+leading term at the $2k + 2$ distinct points $\{0, -a_0, \dots, -a_{2k}\}$,
+and leaves the positive root set $\{r_1, \dots, r_{2k+1}\}$ and derivative
+signs unchanged because $x + s > 0$ on $(0, \infty)$. Combining even $m = 2k$
+(with $m = 0$ given by $1 - x$) and odd $m = 2k + 1$ yields
+\lean{mm_1species_exact_all_m} for every $m \in \N$.
 \end{proof}
 
 \section{Formal Verification and Reproducibility}
@@ -652,7 +691,7 @@ identity.
 The Lean~4.36.0 codebase (\lean{lean/CRNTNonMass/}) comprises four
 modules (\lean{Interval.lean}, \lean{Arrhenius.lean}, \lean{HillMISA.lean},
 and \lean{MichaelisMenten.lean}) together with an axiom audit file
-(\lean{CheckAxioms.lean}) checking all $31$ exported theorems.
+(\lean{CheckAxioms.lean}) checking all $33$ exported theorems.
 Continuous integration on GitHub Actions verifies:
 \begin{enumerate}
   \item \lean{lake build} and \lean{lake env lean CheckAxioms.lean}
@@ -664,7 +703,7 @@ Continuous integration on GitHub Actions verifies:
     Tectonic.
 \end{enumerate}
 
-\begin{thebibliography}{10}
+\begin{thebibliography}{12}
 
 \bibitem{BalakotaiahLuss1982}
 V.~Balakotaiah and D.~Luss,
@@ -680,6 +719,19 @@ chemically reacting systems},
 Chem.\ Eng.\ Sci.\ \textbf{37} (1982), no.~11, 1611--1623,
 doi:10.1016/0009-2509(82)80030-4.
 
+\bibitem{BalakotaiahLuss1983}
+V.~Balakotaiah and D.~Luss,
+\emph{Multiplicity criteria for multireaction networks},
+AIChE J.\ \textbf{29} (1983), no.~4, 552--560,
+doi:10.1002/aic.690290406.
+
+\bibitem{BalakotaiahLuss1984}
+V.~Balakotaiah and D.~Luss,
+\emph{Global analysis of the multiplicity features of multi-reaction
+lumped-parameter systems},
+Chem.\ Eng.\ Sci.\ \textbf{39} (1984), no.~5, 865--881,
+doi:10.1016/0009-2509(84)85056-3.
+
 \bibitem{Besevic2026MassAction}
 I.~Besevic,
 \emph{Minimal quadratic zero-one chemical reaction networks with
@@ -690,12 +742,22 @@ companion Lean~4 formalization and preprint (2026),
 \bibitem{BilousAmundson1955}
 O.~Bilous and N.~R.~Amundson,
 \emph{Chemical reactor stability and sensitivity},
-AIChE J.\ \textbf{1} (1955), no.~4, 513--521.
+AIChE J.\ \textbf{1} (1955), no.~4, 513--521,
+doi:10.1002/aic.690010422.
+
+\bibitem{FarrAris1986}
+W.~W.~Farr and R.~Aris,
+\emph{``Yet who would have thought the old man to have had so much blood in
+him?''---Reflections on the multiplicity of steady states of the stirred tank
+reactor},
+Chem.\ Eng.\ Sci.\ \textbf{41} (1986), no.~6, 1385--1402,
+doi:10.1016/0009-2509(86)85226-5.
 
 \bibitem{Feinberg2019}
 M.~Feinberg,
 \emph{Foundations of Chemical Reaction Network Theory},
-Applied Mathematical Sciences, vol.~202, Springer, Cham, 2019.
+Applied Mathematical Sciences, vol.~202, Springer, Cham, 2019,
+doi:10.1007/978-3-030-03858-8.
 
 \bibitem{GuantesPoyatos2008}
 R.~Guantes and J.~F.~Poyatos,
@@ -708,23 +770,27 @@ doi:10.1371/journal.pcbi.1000235.
 S.~Huang, Y.-P.~Guo, G.~May, and T.~Enver,
 \emph{Bifurcation dynamics in lineage-commitment in bipotent progenitor
 cells},
-Dev.\ Biol.\ \textbf{305} (2007), no.~2, 695--713.
+Dev.\ Biol.\ \textbf{305} (2007), no.~2, 695--713,
+doi:10.1016/j.ydbio.2007.02.036.
 
 \bibitem{Krawczyk1969}
 R.~Krawczyk,
 \emph{Newton-Algorithmen zur Bestimmung von Nullstellen mit
 Fehlerschranken},
-Computing \textbf{4} (1969), 187--201.
+Computing \textbf{4} (1969), no.~3, 187--201,
+doi:10.1007/bf02234767.
 
 \bibitem{MooreSpence1980}
 G.~Moore and A.~Spence,
 \emph{The calculation of turning points of nonlinear equations},
-SIAM J.\ Numer.\ Anal.\ \textbf{17} (1980), no.~4, 567--576.
+SIAM J.\ Numer.\ Anal.\ \textbf{17} (1980), no.~4, 567--576,
+doi:10.1137/0717048.
 
 \bibitem{UppalRayPoore1974}
 A.~Uppal, W.~H.~Ray, and A.~B.~Poore,
 \emph{On the dynamic behavior of continuous stirred tank reactors},
-Chem.\ Eng.\ Sci.\ \textbf{29} (1974), no.~4, 967--985.
+Chem.\ Eng.\ Sci.\ \textbf{29} (1974), no.~4, 967--985,
+doi:10.1016/0009-2509(74)80089-8.
 
 \end{thebibliography}
 

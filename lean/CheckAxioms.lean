@@ -36,5 +36,7 @@ import CRNTNonMass
 #print axioms CRNTNonMass.MichaelisMenten.mm_1species_sharp_upper_bound
 #print axioms CRNTNonMass.MichaelisMenten.mm_1species_m_le_5_at_most_5
 #print axioms CRNTNonMass.MichaelisMenten.mm_1species_general_2k_plus_1
+#print axioms CRNTNonMass.MichaelisMenten.mm_1species_general_2k_plus_1_odd
+#print axioms CRNTNonMass.MichaelisMenten.mm_1species_exact_all_m
 #print axioms CRNTNonMass.MichaelisMenten.mm_1species_m4_tristable_5_and_folds
 #print axioms CRNTNonMass.MichaelisMenten.mm_1species_m6_tetrastable_7

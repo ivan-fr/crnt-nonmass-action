@@ -156,10 +156,10 @@ theorem mm_1species_m_le_3_at_most_3 {v0 d : ℝ} {c K : Fin 3 → ℝ}
   have hpoly : ∀ x : ℝ, 0 < x → mmRHS v0 d c K x = 0 →
       a4 * x ^ 4 + a3 * x ^ 3 + a2 * x ^ 2 + a1 * x + a0 = 0 := by
     intro x hx hfx
-    have h0 : K0 + x ≠ 0 := by linarith [hK 0]
-    have h1 : K1 + x ≠ 0 := by linarith [hK 1]
-    have h2 : K2 + x ≠ 0 := by linarith [hK 2]
-    have hmul := congrArg (· * ((K0 + x) * (K1 + x) * (K2 + x))) hfx
+    have h0 : x + K 0 ≠ 0 := by linarith [hK 0]
+    have h1 : x + K 1 ≠ 0 := by linarith [hK 1]
+    have h2 : x + K 2 ≠ 0 := by linarith [hK 2]
+    have hmul := congrArg (· * ((x + K 0) * (x + K 1) * (x + K 2))) hfx
     simp only [mmRHS, Fin.sum_univ_three, zero_mul] at hmul
     dsimp only [K0, K1, K2, c0, c1, c2, a4, a3, a2, a1, a0] at hmul ⊢
     field_simp [h0, h1, h2] at hmul
@@ -183,8 +183,8 @@ theorem mm_1species_m_le_3_at_most_3 {v0 d : ℝ} {c K : Fin 3 → ℝ}
 /-! ### 2. General constructive rational-fraction theorem for ALL `k ≥ 1` (`2k + 1` steady states) -/
 
 private lemma eval_sum_finset {ι : Type*} (s : Finset ι) (f : ι → Polynomial ℝ) (x : ℝ) :
-    (∑ i ∈ s, f i).eval x = ∑ i ∈ s, (f i).eval x := by
-  simpa using map_sum (Polynomial.evalRingHom x) f s
+    (∑ i ∈ s, f i).eval x = ∑ i ∈ s, (f i).eval x :=
+  map_sum (Polynomial.evalRingHom x) f s
 
 /-- Exact rational-fraction construction achieving `2k + 1` positive steady states with `m = 2k`
     pure Michaelis-Menten channels (`k` inhibition + `k` activation) and strictly positive rates
@@ -307,6 +307,7 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
         ne_of_gt (Finset.prod_pos fun t _ => ha_pos t)
       dsimp only [v0]
       field_simp [hden_ne]
+      ring
     have hD_eval_at : ∀ t : Fin (2 * k), D.eval (-a t) = 0 := by
       intro t
       simp only [D, P_L, P_R, Polynomial.eval_sub, Polynomial.eval_add, Polynomial.eval_mul,
@@ -505,6 +506,7 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
   refine ⟨hf_eq, ?_, ?_⟩
   · -- Exact root characterization on `(0, ∞)`:
     intro x hx
+    change f x = 0 ↔ ∃ i : Fin (2 * k + 1), x = r i
     rw [hf_eq x hx]
     have hQ_ne : (∏ t : Fin (2 * k), (a t + x)) ≠ 0 :=
       ne_of_gt (Finset.prod_pos (s := Finset.univ) fun t _ => add_pos (ha_pos t) hx)
@@ -591,7 +593,7 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
         · intro m hm
           rw [Finset.mem_range] at hm
           have hi2 := i.2
-          refine ⟨⟨i.1 + m + 1, by omega⟩, ?_, by omega⟩
+          refine ⟨⟨i.1 + m + 1, by omega⟩, ?_, by dsimp only; omega⟩
           simp only [Rgt, Finset.mem_filter, Finset.mem_univ, true_and]
           exact Fin.mk_lt_mk.mpr (by omega)
       rw [hbij, Finset.card_range]
@@ -599,12 +601,14 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
     rw [hunion, Finset.prod_union hdisj, hRgt_eq, hRgt_card]
     constructor
     · intro hev
+      have hi2 := i.2
       have hev' : Even (2 * k - i.1) := by
         rcases hev with ⟨m, hm⟩
         refine ⟨k - m, by omega⟩
       rw [hev'.neg_one_pow, one_mul]
       exact div_neg_of_neg_of_pos (neg_neg_of_pos (mul_pos hRlt_pos hRgt_abs_pos)) hQ_pos
     · intro hodd
+      have hi2 := i.2
       have hodd' : Odd (2 * k - i.1) := by
         rcases hodd with ⟨m, hm⟩
         refine ⟨k - m - 1, by omega⟩

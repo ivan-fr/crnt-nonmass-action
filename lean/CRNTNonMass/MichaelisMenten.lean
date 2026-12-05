@@ -1312,8 +1312,9 @@ theorem mm_1species_exact_all_m (m : ℕ) :
         constructor
         · intro _
           have hd : HasDerivAt (fun x : ℝ => 1 - x) (-1) 1 := by
-            convert (hasDerivAt_const (1 : ℝ) (1 : ℝ)).sub (hasDerivAt_id (1 : ℝ)) using 1
-            norm_num
+            have hsub : (fun x : ℝ => 1 - x) = (fun _ : ℝ => (1 : ℝ)) - id := by ext x; rfl
+            rw [hsub]
+            simpa using (hasDerivAt_const (1 : ℝ) (1 : ℝ)).sub (hasDerivAt_id (1 : ℝ))
           rw [hd.deriv]; norm_num
         · rintro ⟨n, hn⟩
           have := i.2

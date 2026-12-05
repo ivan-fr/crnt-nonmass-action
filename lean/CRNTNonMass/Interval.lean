@@ -48,9 +48,9 @@ lemma rdown_le (q : ℚ) : rdown q ≤ q := by
   have hS : (0 : ℚ) < (qScale : ℚ) := by unfold qScale; positivity
   have hD : (0 : ℚ) < (q.den : ℚ) := Nat.cast_pos.mpr q.pos
   rw [div_le_iff₀ hS]
-  have hq : q * (q.den : ℚ) = (q.num : ℚ) := by
-    conv_lhs => rw [← Rat.num_div_den q]
-    exact div_mul_cancel₀ _ (ne_of_gt hD)
+  have hq : q * (q.den : ℚ) = (q.num : ℚ) :=
+    calc q * (q.den : ℚ) = ((q.num : ℚ) / (q.den : ℚ)) * (q.den : ℚ) := by rw [Rat.num_div_den q]
+      _ = (q.num : ℚ) := div_mul_cancel₀ _ (ne_of_gt hD)
   nlinarith
 
 lemma le_rup (q : ℚ) : q ≤ rup q := by
@@ -203,7 +203,7 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
       have hd1 : HasDerivAt (fun s : ℝ => 1 - s + s ^ 2 / 2) (-1 + s) s := by
         have := ((hasDerivAt_const s (1 : ℝ)).sub (hasDerivAt_id s)).add
           ((hasDerivAt_pow 2 s).div_const 2)
-        convert this using 1; ring
+        convert this using 1; norm_num; ring
       convert hd1.sub (hd_exp s) using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
@@ -222,7 +222,7 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
       have hd2 : HasDerivAt (fun s : ℝ => 1 - s + s ^ 2 / 2 - s ^ 3 / 6) (-1 + s - s ^ 2 / 2) s := by
         have := (((hasDerivAt_const s (1 : ℝ)).sub (hasDerivAt_id s)).add
           ((hasDerivAt_pow 2 s).div_const 2)).sub ((hasDerivAt_pow 3 s).div_const 6)
-        convert this using 1; ring
+        convert this using 1; norm_num; ring
       convert (hd_exp s).sub hd2 using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
@@ -244,7 +244,7 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
         have := ((((hasDerivAt_const s (1 : ℝ)).sub (hasDerivAt_id s)).add
           ((hasDerivAt_pow 2 s).div_const 2)).sub ((hasDerivAt_pow 3 s).div_const 6)).add
           ((hasDerivAt_pow 4 s).div_const 24)
-        convert this using 1; ring
+        convert this using 1; norm_num; ring
       convert hd1.sub (hd_exp s) using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
@@ -269,7 +269,7 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
         have := (((((hasDerivAt_const s (1 : ℝ)).sub (hasDerivAt_id s)).add
           ((hasDerivAt_pow 2 s).div_const 2)).sub ((hasDerivAt_pow 3 s).div_const 6)).add
           ((hasDerivAt_pow 4 s).div_const 24)).sub ((hasDerivAt_pow 5 s).div_const 120)
-        convert this using 1; ring
+        convert this using 1; norm_num; ring
       convert (hd_exp s).sub hd2 using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
@@ -833,10 +833,10 @@ theorem krawczyk_2d_exists
         rw [sub_self]; exact hd2
       have hc1 : HasDerivAt (fun s : ℝ => f1 ((γ t).1 + (s - t) * d.1, (γ t).2 + (s - t) * d.2))
           (j11 (γ t) * d.1 + j12 (γ t) * d.2) t := by
-        simpa using hd1'.comp t hsub
+        simpa [Function.comp_def] using HasDerivAt.comp (g := fun s : ℝ => s - t) t hd1' hsub
       have hc2 : HasDerivAt (fun s : ℝ => f2 ((γ t).1 + (s - t) * d.1, (γ t).2 + (s - t) * d.2))
           (j21 (γ t) * d.1 + j22 (γ t) * d.2) t := by
-        simpa using hd2'.comp t hsub
+        simpa [Function.comp_def] using HasDerivAt.comp (g := fun s : ℝ => s - t) t hd2' hsub
       refine ⟨?_, ?_⟩
       · convert hc1 using 1; ext s; rw [(hshift s).1, (hshift s).2]
       · convert hc2 using 1; ext s; rw [(hshift s).1, (hshift s).2]
@@ -959,7 +959,7 @@ theorem krawczyk_2d_exists
       have h1 : seq (k + 1) = G (seq k) := Function.iterate_succ_apply' G k (uc, vc)
       have h2 : seq (k + 2) = G (seq (k + 1)) := Function.iterate_succ_apply' G (k + 1) (uc, vc)
       calc dist (seq (k + 1)) (seq (k + 2))
-          = dist (G (seq (k + 1))) (G (seq k)) := by rw [dist_comm, h2]; conv_rhs => rw [h1]
+          = dist (G (seq (k + 1))) (G (seq k)) := by rw [h2, dist_comm]; congr 1
         _ ≤ q * dist (seq (k + 1)) (seq k) := hLip (seq k) (hseq_mem k) (seq (k + 1)) (hseq_mem (k + 1))
         _ = q * dist (seq k) (seq (k + 1)) := by rw [dist_comm]
         _ ≤ q * (dist (seq 0) (seq 1) * q ^ k) := mul_le_mul_of_nonneg_left ih hq0

@@ -203,7 +203,9 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
       have hd1 : HasDerivAt (fun s : ℝ => 1 - s + s ^ 2 / 2) (-1 + s) s := by
         have := ((hasDerivAt_const s (1 : ℝ)).sub (hasDerivAt_id s)).add
           ((hasDerivAt_pow 2 s).div_const 2)
-        convert this using 1; norm_num; ring
+        convert this using 1
+        · ext x; simp
+        · norm_num; ring
       convert hd1.sub (hd_exp s) using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
@@ -222,7 +224,9 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
       have hd2 : HasDerivAt (fun s : ℝ => 1 - s + s ^ 2 / 2 - s ^ 3 / 6) (-1 + s - s ^ 2 / 2) s := by
         have := (((hasDerivAt_const s (1 : ℝ)).sub (hasDerivAt_id s)).add
           ((hasDerivAt_pow 2 s).div_const 2)).sub ((hasDerivAt_pow 3 s).div_const 6)
-        convert this using 1; norm_num; ring
+        convert this using 1
+        · ext x; simp
+        · norm_num; ring
       convert (hd_exp s).sub hd2 using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
@@ -244,7 +248,9 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
         have := ((((hasDerivAt_const s (1 : ℝ)).sub (hasDerivAt_id s)).add
           ((hasDerivAt_pow 2 s).div_const 2)).sub ((hasDerivAt_pow 3 s).div_const 6)).add
           ((hasDerivAt_pow 4 s).div_const 24)
-        convert this using 1; norm_num; ring
+        convert this using 1
+        · ext x; simp
+        · norm_num; ring
       convert hd1.sub (hd_exp s) using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
@@ -269,7 +275,9 @@ private lemma exp_neg_taylor_bounds {y : ℝ} (hy : 0 ≤ y) :
         have := (((((hasDerivAt_const s (1 : ℝ)).sub (hasDerivAt_id s)).add
           ((hasDerivAt_pow 2 s).div_const 2)).sub ((hasDerivAt_pow 3 s).div_const 6)).add
           ((hasDerivAt_pow 4 s).div_const 24)).sub ((hasDerivAt_pow 5 s).div_const 120)
-        convert this using 1; norm_num; ring
+        convert this using 1
+        · ext x; simp
+        · norm_num; ring
       convert (hd_exp s).sub hd2 using 1; ring
     have hmono : MonotoneOn f (Set.Ici 0) :=
       monotoneOn_of_deriv_nonneg (convex_Ici 0)
@@ -833,10 +841,10 @@ theorem krawczyk_2d_exists
         rw [sub_self]; exact hd2
       have hc1 : HasDerivAt (fun s : ℝ => f1 ((γ t).1 + (s - t) * d.1, (γ t).2 + (s - t) * d.2))
           (j11 (γ t) * d.1 + j12 (γ t) * d.2) t := by
-        simpa [Function.comp_def] using HasDerivAt.comp (g := fun s : ℝ => s - t) t hd1' hsub
+        simpa [Function.comp_def] using HasDerivAt.comp (h := fun s : ℝ => s - t) t hd1' hsub
       have hc2 : HasDerivAt (fun s : ℝ => f2 ((γ t).1 + (s - t) * d.1, (γ t).2 + (s - t) * d.2))
           (j21 (γ t) * d.1 + j22 (γ t) * d.2) t := by
-        simpa [Function.comp_def] using HasDerivAt.comp (g := fun s : ℝ => s - t) t hd2' hsub
+        simpa [Function.comp_def] using HasDerivAt.comp (h := fun s : ℝ => s - t) t hd2' hsub
       refine ⟨?_, ?_⟩
       · convert hc1 using 1; ext s; rw [(hshift s).1, (hshift s).2]
       · convert hc2 using 1; ext s; rw [(hshift s).1, (hshift s).2]

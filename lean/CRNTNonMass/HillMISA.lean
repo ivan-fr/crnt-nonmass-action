@@ -510,9 +510,13 @@ theorem fderivMatrix_misa32_eq {b u v : ℝ} (hu : 0 < u) (hv : 0 < v) :
         ((21 / 8 : ℝ) * (x 0) ^ ((3 : ℝ) / 2 - 1) / (1 + (x 0) ^ ((3 : ℝ) / 2)) ^ 2 - 1) • p0 +
         (-(3 / 2 : ℝ) * b * (x 1) ^ ((3 : ℝ) / 2 - 1) / (4 ^ ((3 : ℝ) / 2) + (x 1) ^ ((3 : ℝ) / 2)) ^ 2) • p1 := by
       ext w
-      rw [hsub32]
-      simp [x, p0, p1, misa32JacXY, rpow_three_halves_sq hu, rpow_three_halves_sq hv,
+      rw [hsub32, show x 0 = u ^ 2 from rfl, show x 1 = v ^ 2 from rfl,
+        rpow_three_halves_sq hu, rpow_three_halves_sq hv,
         rpow_one_half_sq hu, rpow_one_half_sq hv, four_rpow_three_halves]
+      simp only [p0, p1, misa32JacXY, ContinuousLinearMap.add_apply, ContinuousLinearMap.smul_apply,
+        ContinuousLinearMap.proj_apply, smul_eq_mul, Matrix.of_apply, Matrix.cons_val_zero,
+        Matrix.cons_val_one, Matrix.head_cons]
+      ring
     rw [hfun, hder]
     exact hsum
   have hc1 : HasFDerivAt (fun y : Fin 2 → ℝ => misaRHS (3 / 2) (7 / 4) b 4 y 1)
@@ -528,9 +532,12 @@ theorem fderivMatrix_misa32_eq {b u v : ℝ} (hu : 0 < u) (hv : 0 < v) :
         ((21 / 8 : ℝ) * (x 1) ^ ((3 : ℝ) / 2 - 1) / (1 + (x 1) ^ ((3 : ℝ) / 2)) ^ 2 - 1) • p1 +
         (-(3 / 2 : ℝ) * b * (x 0) ^ ((3 : ℝ) / 2 - 1) / (4 ^ ((3 : ℝ) / 2) + (x 0) ^ ((3 : ℝ) / 2)) ^ 2) • p0 := by
       ext w
-      rw [hsub32]
-      simp [x, p0, p1, misa32JacXY, rpow_three_halves_sq hu, rpow_three_halves_sq hv,
+      rw [hsub32, show x 0 = u ^ 2 from rfl, show x 1 = v ^ 2 from rfl,
+        rpow_three_halves_sq hu, rpow_three_halves_sq hv,
         rpow_one_half_sq hu, rpow_one_half_sq hv, four_rpow_three_halves]
+      simp only [p0, p1, misa32JacXY, ContinuousLinearMap.add_apply, ContinuousLinearMap.smul_apply,
+        ContinuousLinearMap.proj_apply, smul_eq_mul, Matrix.of_apply, Matrix.cons_val_zero,
+        Matrix.cons_val_one, Matrix.head_cons]
       ring
     rw [hfun, hder]
     exact hsum
@@ -766,13 +773,13 @@ theorem misa_h32_box_cert {uc vc b11 b12 b21 b22 : ℚ} {kind : ℕ}
     have ha22 := QIv.abs_le_max hm22
     constructor
     · have hle : (qivAbsMax _ + qivAbsMax _ : ℚ) ≤ qQ := le_max_left _ _
-      have hleR : ((qivAbsMax _ : ℚ) : ℝ) + ((qivAbsMax _ : ℚ) : ℝ) ≤ (qQ : ℝ) := by
-        exact_mod_cast hle
+      have hleR := Rat.cast_le (K := ℝ).mpr hle
+      push_cast at hleR
       dsimp only [qivAbsMax] at hleR
       simpa using le_trans (add_le_add ha11 ha12) hleR
     · have hle : (qivAbsMax _ + qivAbsMax _ : ℚ) ≤ qQ := le_max_right _ _
-      have hleR : ((qivAbsMax _ : ℚ) : ℝ) + ((qivAbsMax _ : ℚ) : ℝ) ≤ (qQ : ℝ) := by
-        exact_mod_cast hle
+      have hleR := Rat.cast_le (K := ℝ).mpr hle
+      push_cast at hleR
       dsimp only [qivAbsMax] at hleR
       simpa using le_trans (add_le_add ha21 ha22) hleR
   have hstep0 :
@@ -980,10 +987,14 @@ theorem misa_h32_quadrastable_9 :
     have h0 : (U i) ^ 2 = (U j) ^ 2 := congrFun hij 0
     have h1 : (V i) ^ 2 = (V j) ^ 2 := congrFun hij 1
     rcases misa32Centers_sep i j hne with hx | hx | hy | hy
-    · exact sq_ne_of_box_sep (hU_pos i) (hU_pos j) (hU_box i) (hU_box j) (Or.inl (by exact_mod_cast hx)) h0
-    · exact sq_ne_of_box_sep (hU_pos i) (hU_pos j) (hU_box i) (hU_box j) (Or.inr (by exact_mod_cast hx)) h0
-    · exact sq_ne_of_box_sep (hV_pos i) (hV_pos j) (hV_box i) (hV_box j) (Or.inl (by exact_mod_cast hy)) h1
-    · exact sq_ne_of_box_sep (hV_pos i) (hV_pos j) (hV_box i) (hV_box j) (Or.inr (by exact_mod_cast hy)) h1
+    · have hxR := Rat.cast_lt (K := ℝ).mpr hx; push_cast at hxR
+      exact sq_ne_of_box_sep (hU_pos i) (hU_pos j) (hU_box i) (hU_box j) (Or.inl hxR) h0
+    · have hxR := Rat.cast_lt (K := ℝ).mpr hx; push_cast at hxR
+      exact sq_ne_of_box_sep (hU_pos i) (hU_pos j) (hU_box i) (hU_box j) (Or.inr hxR) h0
+    · have hyR := Rat.cast_lt (K := ℝ).mpr hy; push_cast at hyR
+      exact sq_ne_of_box_sep (hV_pos i) (hV_pos j) (hV_box i) (hV_box j) (Or.inl hyR) h1
+    · have hyR := Rat.cast_lt (K := ℝ).mpr hy; push_cast at hyR
+      exact sq_ne_of_box_sep (hV_pos i) (hV_pos j) (hV_box i) (hV_box j) (Or.inr hyR) h1
   · intro k i
     fin_cases i
     · exact sq_pos_of_pos (hU_pos k)

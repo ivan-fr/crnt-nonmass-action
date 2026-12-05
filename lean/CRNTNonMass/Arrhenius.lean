@@ -772,18 +772,33 @@ theorem fderivMatrix_arrh3D_eq (Tc : ℝ) {x : Fin 3 → ℝ} (hT : x 2 ≠ 0) :
       (arrh3DJac x 0 0 • p0 + arrh3DJac x 0 1 • p1 + arrh3DJac x 0 2 • p2) x := by
     have h := ((hasFDerivAt_const (1 : ℝ) x).sub hp0).sub hmul1
     convert h using 1
-    ext v; simp [arrh3DJac, p0, p1, p2]; ring
+    ext v
+    simp only [arrh3DJac, p0, p1, p2, ContinuousLinearMap.add_apply, ContinuousLinearMap.sub_apply,
+      ContinuousLinearMap.smul_apply, ContinuousLinearMap.zero_apply, ContinuousLinearMap.proj_apply,
+      smul_eq_mul, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+      Matrix.head_cons, Matrix.tail_cons]
+    ring
   have hc1 : HasFDerivAt (fun y => arrh3DRHS Tc y 1)
       (arrh3DJac x 1 0 • p0 + arrh3DJac x 1 1 • p1 + arrh3DJac x 1 2 • p2) x := by
     have h := (hmul1.sub hp1).sub hmul2
     convert h using 1
-    ext v; simp [arrh3DJac, p0, p1, p2]; ring
+    ext v
+    simp only [arrh3DJac, p0, p1, p2, ContinuousLinearMap.add_apply, ContinuousLinearMap.sub_apply,
+      ContinuousLinearMap.smul_apply, ContinuousLinearMap.proj_apply, smul_eq_mul,
+      Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+      Matrix.head_cons, Matrix.tail_cons]
+    ring
   have hc2 : HasFDerivAt (fun y => arrh3DRHS Tc y 2)
       (arrh3DJac x 2 0 • p0 + arrh3DJac x 2 1 • p1 + arrh3DJac x 2 2 • p2) x := by
     have h := (((hasFDerivAt_const Tc x).sub hp2).add
       (hmul1.const_mul 2)).add (hmul2.const_mul 4)
     convert h using 1
-    ext v; simp [arrh3DJac, p0, p1, p2]; ring
+    ext v
+    simp only [arrh3DJac, p0, p1, p2, ContinuousLinearMap.add_apply, ContinuousLinearMap.sub_apply,
+      ContinuousLinearMap.smul_apply, ContinuousLinearMap.zero_apply, ContinuousLinearMap.proj_apply,
+      smul_eq_mul, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+      Matrix.head_cons, Matrix.tail_cons]
+    ring
   have hpi : HasFDerivAt (arrh3DRHS Tc)
       (ContinuousLinearMap.pi fun i =>
         arrh3DJac x i 0 • p0 + arrh3DJac x i 1 • p1 + arrh3DJac x i 2 • p2) x := by

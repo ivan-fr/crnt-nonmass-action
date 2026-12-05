@@ -771,34 +771,52 @@ theorem fderivMatrix_arrh3D_eq (Tc : ℝ) {x : Fin 3 → ℝ} (hT : x 2 ≠ 0) :
   have hc0 : HasFDerivAt (fun y => arrh3DRHS Tc y 0)
       (arrh3DJac x 0 0 • p0 + arrh3DJac x 0 1 • p1 + arrh3DJac x 0 2 • p2) x := by
     have h := ((hasFDerivAt_const (1 : ℝ) x).sub hp0).sub hmul1
-    convert h using 1
-    ext v
-    simp only [arrh3DJac, p0, p1, p2, ContinuousLinearMap.add_apply, ContinuousLinearMap.sub_apply,
-      ContinuousLinearMap.smul_apply, ContinuousLinearMap.zero_apply, ContinuousLinearMap.proj_apply,
-      smul_eq_mul, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-      Matrix.head_cons, Matrix.tail_cons]
-    ring
+    have hfun : (fun y : Fin 3 → ℝ => arrh3DRHS Tc y 0) =
+        ((fun _ => (1 : ℝ)) - (fun y => y 0)) - (fun y => arrhA 20 22000 (y 2) * y 0) := by
+      ext y; rfl
+    have hder : arrh3DJac x 0 0 • p0 + arrh3DJac x 0 1 • p1 + arrh3DJac x 0 2 • p2 =
+        ((0 - p0) - (arrhA 20 22000 (x 2) • p0 + (arrhA 20 22000 (x 2) * (20 / x 2 ^ 2) * x 0) • p2)) := by
+      ext v
+      simp only [arrh3DJac, p0, p1, p2, ContinuousLinearMap.add_apply, ContinuousLinearMap.sub_apply,
+        ContinuousLinearMap.smul_apply, ContinuousLinearMap.zero_apply, ContinuousLinearMap.proj_apply,
+        smul_eq_mul, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+        Matrix.head_cons, Matrix.tail_cons]
+      ring
+    rw [hfun, hder]; exact h
   have hc1 : HasFDerivAt (fun y => arrh3DRHS Tc y 1)
       (arrh3DJac x 1 0 • p0 + arrh3DJac x 1 1 • p1 + arrh3DJac x 1 2 • p2) x := by
     have h := (hmul1.sub hp1).sub hmul2
-    convert h using 1
-    ext v
-    simp only [arrh3DJac, p0, p1, p2, ContinuousLinearMap.add_apply, ContinuousLinearMap.sub_apply,
-      ContinuousLinearMap.smul_apply, ContinuousLinearMap.proj_apply, smul_eq_mul,
-      Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-      Matrix.head_cons, Matrix.tail_cons]
-    ring
+    have hfun : (fun y : Fin 3 → ℝ => arrh3DRHS Tc y 1) =
+        ((fun y => arrhA 20 22000 (y 2) * y 0) - (fun y => y 1)) - (fun y => arrhA 60 163000 (y 2) * y 1) := by
+      ext y; rfl
+    have hder : arrh3DJac x 1 0 • p0 + arrh3DJac x 1 1 • p1 + arrh3DJac x 1 2 • p2 =
+        (((arrhA 20 22000 (x 2) • p0 + (arrhA 20 22000 (x 2) * (20 / x 2 ^ 2) * x 0) • p2) - p1) -
+          (arrhA 60 163000 (x 2) • p1 + (arrhA 60 163000 (x 2) * (60 / x 2 ^ 2) * x 1) • p2)) := by
+      ext v
+      simp only [arrh3DJac, p0, p1, p2, ContinuousLinearMap.add_apply, ContinuousLinearMap.sub_apply,
+        ContinuousLinearMap.smul_apply, ContinuousLinearMap.proj_apply, smul_eq_mul,
+        Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+        Matrix.head_cons, Matrix.tail_cons]
+      ring
+    rw [hfun, hder]; exact h
   have hc2 : HasFDerivAt (fun y => arrh3DRHS Tc y 2)
       (arrh3DJac x 2 0 • p0 + arrh3DJac x 2 1 • p1 + arrh3DJac x 2 2 • p2) x := by
     have h := (((hasFDerivAt_const Tc x).sub hp2).add
       (hmul1.const_mul 2)).add (hmul2.const_mul 4)
-    convert h using 1
-    ext v
-    simp only [arrh3DJac, p0, p1, p2, ContinuousLinearMap.add_apply, ContinuousLinearMap.sub_apply,
-      ContinuousLinearMap.smul_apply, ContinuousLinearMap.zero_apply, ContinuousLinearMap.proj_apply,
-      smul_eq_mul, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-      Matrix.head_cons, Matrix.tail_cons]
-    ring
+    have hfun : (fun y : Fin 3 → ℝ => arrh3DRHS Tc y 2) =
+        (((fun _ => Tc) - (fun y => y 2)) + (fun y => 2 * (arrhA 20 22000 (y 2) * y 0))) +
+          (fun y => 4 * (arrhA 60 163000 (y 2) * y 1)) := by
+      ext y; simp only [arrh3DRHS, Pi.add_apply, Pi.sub_apply]; ring
+    have hder : arrh3DJac x 2 0 • p0 + arrh3DJac x 2 1 • p1 + arrh3DJac x 2 2 • p2 =
+        (((0 - p2) + (2 : ℝ) • (arrhA 20 22000 (x 2) • p0 + (arrhA 20 22000 (x 2) * (20 / x 2 ^ 2) * x 0) • p2)) +
+          (4 : ℝ) • (arrhA 60 163000 (x 2) • p1 + (arrhA 60 163000 (x 2) * (60 / x 2 ^ 2) * x 1) • p2)) := by
+      ext v
+      simp only [arrh3DJac, p0, p1, p2, ContinuousLinearMap.add_apply, ContinuousLinearMap.sub_apply,
+        ContinuousLinearMap.smul_apply, ContinuousLinearMap.zero_apply, ContinuousLinearMap.proj_apply,
+        smul_eq_mul, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+        Matrix.head_cons, Matrix.tail_cons]
+      ring
+    rw [hfun, hder]; exact h
   have hpi : HasFDerivAt (arrh3DRHS Tc)
       (ContinuousLinearMap.pi fun i =>
         arrh3DJac x i 0 • p0 + arrh3DJac x i 1 • p1 + arrh3DJac x i 2 • p2) x := by

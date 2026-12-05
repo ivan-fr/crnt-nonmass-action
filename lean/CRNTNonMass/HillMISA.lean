@@ -496,7 +496,6 @@ theorem fderivMatrix_misa32_eq {b u v : ℝ} (hu : 0 < u) (hv : 0 < v) :
     have hq := (hasDerivAt_const t b).div (hpow.const_add _) hden
     convert hq using 1
     field_simp [hden]; ring
-  have hsub32 : (3 : ℝ) / 2 - 1 = 1 / 2 := by norm_num
   have hc0 : HasFDerivAt (fun y : Fin 2 → ℝ => misaRHS (3 / 2) (7 / 4) b 4 y 0)
       (misa32JacXY b u v 0 0 • p0 + misa32JacXY b u v 0 1 • p1) x := by
     have hd0 := hasFDerivAt_comp_proj (x := x) 0 (hact (x 0) hx0)
@@ -510,7 +509,7 @@ theorem fderivMatrix_misa32_eq {b u v : ℝ} (hu : 0 < u) (hv : 0 < v) :
         ((21 / 8 : ℝ) * (x 0) ^ ((3 : ℝ) / 2 - 1) / (1 + (x 0) ^ ((3 : ℝ) / 2)) ^ 2 - 1) • p0 +
         (-(3 / 2 : ℝ) * b * (x 1) ^ ((3 : ℝ) / 2 - 1) / (4 ^ ((3 : ℝ) / 2) + (x 1) ^ ((3 : ℝ) / 2)) ^ 2) • p1 := by
       ext w
-      rw [hsub32, show x 0 = u ^ 2 from rfl, show x 1 = v ^ 2 from rfl,
+      rw [show x 0 = u ^ 2 from rfl, show x 1 = v ^ 2 from rfl,
         rpow_three_halves_sq hu, rpow_three_halves_sq hv,
         rpow_one_half_sq hu, rpow_one_half_sq hv, four_rpow_three_halves]
       simp only [p0, p1, misa32JacXY, ContinuousLinearMap.add_apply, ContinuousLinearMap.smul_apply,
@@ -532,7 +531,7 @@ theorem fderivMatrix_misa32_eq {b u v : ℝ} (hu : 0 < u) (hv : 0 < v) :
         ((21 / 8 : ℝ) * (x 1) ^ ((3 : ℝ) / 2 - 1) / (1 + (x 1) ^ ((3 : ℝ) / 2)) ^ 2 - 1) • p1 +
         (-(3 / 2 : ℝ) * b * (x 0) ^ ((3 : ℝ) / 2 - 1) / (4 ^ ((3 : ℝ) / 2) + (x 0) ^ ((3 : ℝ) / 2)) ^ 2) • p0 := by
       ext w
-      rw [hsub32, show x 0 = u ^ 2 from rfl, show x 1 = v ^ 2 from rfl,
+      rw [show x 0 = u ^ 2 from rfl, show x 1 = v ^ 2 from rfl,
         rpow_three_halves_sq hu, rpow_three_halves_sq hv,
         rpow_one_half_sq hu, rpow_one_half_sq hv, four_rpow_three_halves]
       simp only [p0, p1, misa32JacXY, ContinuousLinearMap.add_apply, ContinuousLinearMap.smul_apply,

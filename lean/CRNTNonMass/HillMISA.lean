@@ -515,7 +515,6 @@ theorem fderivMatrix_misa32_eq {b u v : ℝ} (hu : 0 < u) (hv : 0 < v) :
       simp only [p0, p1, misa32JacXY, ContinuousLinearMap.add_apply, ContinuousLinearMap.smul_apply,
         ContinuousLinearMap.proj_apply, smul_eq_mul, Matrix.of_apply, Matrix.cons_val_zero,
         Matrix.cons_val_one, Matrix.head_cons]
-      ring
     rw [hfun, hder]
     exact hsum
   have hc1 : HasFDerivAt (fun y : Fin 2 → ℝ => misaRHS (3 / 2) (7 / 4) b 4 y 1)

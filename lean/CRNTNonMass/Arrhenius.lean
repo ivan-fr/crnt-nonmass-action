@@ -73,6 +73,7 @@ private lemma arrhU_strictMono {γ Da T1 T2 : ℝ} (hγ : 0 < γ) (hDa : 0 < Da)
   have hexp : Real.exp (-γ / T1) < Real.exp (-γ / T2) := by
     apply Real.exp_lt_exp.mpr
     have : γ / T2 < γ / T1 := div_lt_div_of_pos_left hγ hT1 hlt
+    simp only [neg_div]
     linarith
   have ha_lt : arrhA γ Da T1 < arrhA γ Da T2 := mul_lt_mul_of_pos_left hexp hDa
   unfold arrhU
@@ -83,10 +84,13 @@ private lemma hasDerivAt_arrhA (γ Da : ℝ) {T : ℝ} (hT : T ≠ 0) :
     HasDerivAt (arrhA γ Da) (arrhA γ Da T * (γ / T ^ 2)) T := by
   have hd1 : HasDerivAt (fun t : ℝ => -γ / t) (γ / T ^ 2) T := by
     have := (hasDerivAt_const T (-γ)).div (hasDerivAt_id T) hT
-    convert this using 1; field_simp [hT]; ring
+    convert this using 1
+    · ext t; simp
+    · field_simp [hT]; ring
   have hd2 := hd1.exp.const_mul Da
   convert hd2 using 1
-  unfold arrhA; ring
+  · ext t; simp [arrhA]
+  · unfold arrhA; ring
 
 private lemma hasDerivAt_arrhU (γ Da : ℝ) {T : ℝ} (hDa : 0 < Da) (hT : T ≠ 0) :
     HasDerivAt (arrhU γ Da) ((γ / T ^ 2) * arrhU γ Da T * (1 - arrhU γ Da T)) T := by
@@ -95,14 +99,16 @@ private lemma hasDerivAt_arrhU (γ Da : ℝ) {T : ℝ} (hDa : 0 < Da) (hT : T �
   have hda := hasDerivAt_arrhA γ Da hT
   have hq := hda.div (hda.const_add 1) hden
   convert hq using 1
-  unfold arrhU
-  field_simp [hden]; ring
+  · ext t; simp [arrhU]
+  · unfold arrhU; field_simp [hden]; ring
 
 private lemma hasDerivAt_arrh1G (Tc B γ Da : ℝ) {T : ℝ} (hDa : 0 < Da) (hT : T ≠ 0) :
     HasDerivAt (arrh1G Tc B γ Da)
       (1 - B * (γ / T ^ 2) * arrhU γ Da T * (1 - arrhU γ Da T)) T := by
   have hd := ((hasDerivAt_id T).sub_const Tc).sub ((hasDerivAt_arrhU γ Da hDa hT).const_mul B)
-  convert hd using 1; ring
+  convert hd using 1
+  · ext t; simp [arrh1G]
+  · ring
 
 private lemma hasDerivAt_arrh1G_deriv (B γ Da : ℝ) {T : ℝ} (hDa : 0 < Da) (hT : T ≠ 0) :
     HasDerivAt (fun t : ℝ => 1 - B * (γ / t ^ 2) * arrhU γ Da t * (1 - arrhU γ Da t))
@@ -113,12 +119,17 @@ private lemma hasDerivAt_arrh1G_deriv (B γ Da : ℝ) {T : ℝ} (hDa : 0 < Da) (
     have hpow : HasDerivAt (fun t : ℝ => t ^ 2) (2 * T) T := by
       simpa using hasDerivAt_pow 2 T
     have hq := (hasDerivAt_const T γ).div hpow (pow_ne_zero 2 hT)
-    convert hq using 1; field_simp [hT]; ring
-  have hdu1 := (hasDerivAt_const T (1 : ℝ)).sub hdu
+    convert hq using 1
+    · ext t; simp
+    · field_simp [hT]; ring
+  have hdu1 : HasDerivAt (fun t : ℝ => 1 - arrhU γ Da t)
+      (-((γ / T ^ 2) * arrhU γ Da T * (1 - arrhU γ Da T))) T := by
+    simpa using hdu.const_sub 1
   have hprod := ((hd_inv.const_mul B).mul hdu).mul hdu1
-  have hd := (hasDerivAt_const T (1 : ℝ)).sub hprod
+  have hd := hprod.const_sub 1
   convert hd using 1
-  field_simp [hT]; ring
+  · ext t; simp
+  · field_simp [hT]; ring
 
 /-- Sharp upper bound for 1-reaction Arrhenius CSTR `A → B`: for ALL positive parameters
     `(Tc, B, γ, Da)`, there are at most 3 distinct positive steady states. -/
@@ -213,16 +224,21 @@ theorem arrhenius_1rxn_monostable_threshold {Tc B γ Da : ℝ}
     have h2 : Tc + B - T ≠ 0 := by linarith
     have hq_ne : (T - Tc) / (Tc + B - T) ≠ 0 := div_ne_zero h1 h2
     have hd_num : HasDerivAt (fun t : ℝ => t - Tc) 1 T := (hasDerivAt_id T).sub_const Tc
-    have hd_den : HasDerivAt (fun t : ℝ => Tc + B - t) (-1) T :=
-      (hasDerivAt_const T (Tc + B)).sub (hasDerivAt_id T)
+    have hd_den : HasDerivAt (fun t : ℝ => Tc + B - t) (-1) T := by
+      simpa using (hasDerivAt_id T).const_sub (Tc + B)
     have hd_rat : HasDerivAt (fun t : ℝ => (t - Tc) / (Tc + B - t))
         (B / (Tc + B - T) ^ 2) T := by
-      convert hd_num.div hd_den h2 using 1; field_simp [h2]; ring
+      convert hd_num.div hd_den h2 using 1
+      · ext t; simp
+      · field_simp [h2]; ring
     have hd_log := hd_rat.log hq_ne
     have hd_inv : HasDerivAt (fun t : ℝ => γ / t) (-γ / T ^ 2) T := by
-      convert (hasDerivAt_const T γ).div (hasDerivAt_id T) hT0 using 1; field_simp [hT0]; ring
+      convert (hasDerivAt_const T γ).div (hasDerivAt_id T) hT0 using 1
+      · ext t; simp
+      · field_simp [hT0]; ring
     convert hd_log.add hd_inv using 1
-    field_simp [h1, h2, hT0]; ring
+    · ext t; simp [Φ]
+    · field_simp [h1, h2, hT0]; ring
   -- Discriminant nonpositivity `(γ - 4*Tc)*B - 4*Tc^2 ≤ 0`:
   have hdisc : (γ - 4 * Tc) * B - 4 * Tc ^ 2 ≤ 0 := by
     rcases hthresh with hge | ⟨hlt, hBle⟩
@@ -392,7 +408,7 @@ theorem arrhenius_1rxn_exact_cusp :
   have hG2_fn : deriv (deriv G) =ᶠ[nhds (4 / 3 : ℝ)]
       fun t => -1 * (8 / t ^ 3) * arrhU 8 DaStar t * (1 - arrhU 8 DaStar t) *
         ((8 / t) * (1 - 2 * arrhU 8 DaStar t) - 2) := by
-    filter_upwards [hG1_fn.eventually_nhds, lt_mem_nhds (by norm_num : (0 : ℝ) < 4 / 3)] with t hfn ht
+    filter_upwards [eventually_eventually_nhds.mpr hG1_fn, lt_mem_nhds (by norm_num : (0 : ℝ) < 4 / 3)] with t hfn ht
     rw [hfn.deriv_eq, (hasDerivAt_arrh1G_deriv 1 8 DaStar hDa (ne_of_gt ht)).deriv]
   have hG2 : deriv (deriv G) (4 / 3) = 0 := by
     rw [hG2_fn.eq_of_nhds, hu_val]; norm_num
@@ -412,17 +428,23 @@ theorem arrhenius_1rxn_exact_cusp :
     have hdB : HasDerivAt B (-27 / 4) (4 / 3) := by
       have hd1 : HasDerivAt (fun t : ℝ => (8 : ℝ) / t) (-8 / (4 / 3) ^ 2) (4 / 3) := by
         convert (hasDerivAt_const (4 / 3 : ℝ) (8 : ℝ)).div (hasDerivAt_id _) hT0 using 1
-        field_simp [hT0]; ring
+        · ext t; simp
+        · field_simp [hT0]; ring
       have hd2 : HasDerivAt (fun t : ℝ => 1 - 2 * arrhU 8 DaStar t)
           (-2 * ((8 / (4 / 3) ^ 2) * arrhU 8 DaStar (4 / 3) * (1 - arrhU 8 DaStar (4 / 3)))) (4 / 3) := by
-        convert (hasDerivAt_const (4 / 3 : ℝ) (1 : ℝ)).sub (hdu.const_mul 2) using 1; ring
+        convert (hdu.const_mul 2).const_sub 1 using 1
+        · ext t; simp
+        · ring
       have hprod := (hd1.mul hd2).sub_const 2
       convert hprod using 1
-      rw [hu_val]; norm_num
+      · ext t; simp [B]
+      · rw [hu_val]; norm_num
     have hB0 : B (4 / 3) = 0 := by dsimp [B]; rw [hu_val]; norm_num
     have hA0 : A (4 / 3) = -3 / 4 := by dsimp [A]; rw [hu_val]; norm_num
     have hprod := hdA.hasDerivAt.mul hdB
-    rw [hprod.deriv, hB0, hA0]
+    have hfun : (fun t : ℝ => -1 * (8 / t ^ 3) * arrhU 8 DaStar t * (1 - arrhU 8 DaStar t) *
+        ((8 / t) * (1 - 2 * arrhU 8 DaStar t) - 2)) = A * B := rfl
+    rw [hfun, hprod.deriv, hB0, hA0]
     norm_num
   exact ⟨hG0, hG1, hG2, hG3⟩
 
@@ -460,20 +482,20 @@ lemma mem_arrhA_iv {g Da : ℚ} {T : QIv} {t : ℝ}
   simpa [arrhA, neg_div] using hmul
 
 lemma mem_arrhU_iv {g Da : ℚ} {T : QIv} {t : ℝ}
-    (hg : 0 ≤ g) (hDa : 0 < Da) (hT : T.mem t) (hTpos : 0 < T.lo)
+    (hg : 0 ≤ g) (hT : T.mem t) (hTpos : 0 < T.lo)
     (hden : 0 < (QIv.add (QIv.const 1)
       (QIv.mul (QIv.const Da) (QIv.expNeg 8 (QIv.divPos (QIv.const g) T)))).lo) :
     (arrhUIv g Da T).mem (arrhU (g : ℝ) (Da : ℝ) t) := by
-  have ha := mem_arrhA_iv hg hT hTpos
+  have ha := mem_arrhA_iv (g := g) (Da := Da) hg hT hTpos
   exact QIv.mem_divPos ha (QIv.mem_add (QIv.mem_const 1) ha) hden
 
 lemma mem_arrhDU_iv {g Da : ℚ} {T : QIv} {t : ℝ}
-    (hg : 0 ≤ g) (hDa : 0 < Da) (hT : T.mem t) (hTpos : 0 < T.lo)
+    (hg : 0 ≤ g) (hT : T.mem t) (hTpos : 0 < T.lo)
     (hT2pos : 0 < (QIv.mul T T).lo)
     (hden : 0 < (QIv.add (QIv.const 1)
       (QIv.mul (QIv.const Da) (QIv.expNeg 8 (QIv.divPos (QIv.const g) T)))).lo) :
     (arrhDUIv g Da T).mem (((g : ℝ) / t ^ 2) * arrhU (g : ℝ) (Da : ℝ) t * (1 - arrhU (g : ℝ) (Da : ℝ) t)) := by
-  have hu := mem_arrhU_iv hg hDa hT hTpos hden
+  have hu := mem_arrhU_iv (g := g) (Da := Da) hg hT hTpos hden
   have ht2 : (QIv.mul T T).mem (t ^ 2) := by simpa [sq] using QIv.mem_mul hT hT
   have hinv := QIv.mem_invPos ht2 hT2pos
   have hgt2 : (QIv.mul (QIv.const g) (QIv.invPos (QIv.mul T T))).mem ((g : ℝ) / t ^ 2) := by
@@ -518,6 +540,26 @@ def checkArrh1Fold (lo hi : ℚ) (posToNeg : Bool) : Bool :=
   if posToNeg then decide (0 < dgLo.lo ∧ dgHi.hi < 0)
   else decide (dgLo.hi < 0 ∧ 0 < dgHi.lo)
 
+private lemma mem_arrh1G_iv {Tc : ℚ} {I : QIv} {t : ℝ} (hI : I.mem t) (hIpos : 0 < I.lo)
+    (hd : 0 < (QIv.add (QIv.const 1) (QIv.mul (QIv.const 150) (QIv.expNeg 8 (QIv.divPos (QIv.const 10) I)))).lo) :
+    (arrh1GIv Tc I).mem (arrh1G (Tc : ℝ) 2 10 150 t) := by
+  have hu := mem_arrhU_iv (g := 10) (Da := 150) (by norm_num) hI hIpos hd
+  have h := QIv.mem_sub (QIv.mem_sub hI (QIv.mem_const Tc)) (QIv.mem_mul (QIv.mem_const 2) hu)
+  have heq : t - (Tc : ℝ) - ((2 : ℚ) : ℝ) * arrhU ((10 : ℚ) : ℝ) ((150 : ℚ) : ℝ) t =
+      arrh1G (Tc : ℝ) 2 10 150 t := by unfold arrh1G; norm_num
+  rwa [heq] at h
+
+private lemma mem_arrh1dG_iv {I : QIv} {t : ℝ} (hI : I.mem t) (hIpos : 0 < I.lo)
+    (hI2 : 0 < (QIv.mul I I).lo)
+    (hd : 0 < (QIv.add (QIv.const 1) (QIv.mul (QIv.const 150) (QIv.expNeg 8 (QIv.divPos (QIv.const 10) I)))).lo) :
+    (arrh1dGIv I).mem (1 - 2 * (10 / t ^ 2) * arrhU 10 150 t * (1 - arrhU 10 150 t)) := by
+  have hdu := mem_arrhDU_iv (g := 10) (Da := 150) (by norm_num) hI hIpos hI2 hd
+  have h := QIv.mem_sub (QIv.mem_const 1) (QIv.mem_mul (QIv.mem_const 2) hdu)
+  have heq : ((1 : ℚ) : ℝ) - ((2 : ℚ) : ℝ) * (((10 : ℚ) : ℝ) / t ^ 2 *
+      arrhU ((10 : ℚ) : ℝ) ((150 : ℚ) : ℝ) t * (1 - arrhU ((10 : ℚ) : ℝ) ((150 : ℚ) : ℝ) t)) =
+      1 - 2 * (10 / t ^ 2) * arrhU 10 150 t * (1 - arrhU 10 150 t) := by norm_num; ring
+  rwa [heq] at h
+
 private lemma arrh1_root_of_check {lo hi : ℚ} {stable : Bool}
     (hok : checkArrh1Root lo hi stable = true) :
     ∃ T : ℝ, (lo : ℝ) ≤ T ∧ T ≤ (hi : ℝ) ∧ 0 < T ∧
@@ -531,10 +573,8 @@ private lemma arrh1_root_of_check {lo hi : ℚ} {stable : Bool}
   have hlohiR : (lo : ℝ) < (hi : ℝ) := by exact_mod_cast hlohi
   have hcont : ContinuousOn (arrh1G 1 2 10 150) (Set.Icc (lo : ℝ) (hi : ℝ)) := fun t ht =>
     (hasDerivAt_arrh1G 1 2 10 150 (by norm_num) (by linarith [ht.1])).continuousAt.continuousWithinAt
-  have hgLo := QIv.mem_sub (QIv.mem_sub (QIv.mem_const lo) (QIv.mem_const 1))
-    (QIv.mem_mul (QIv.mem_const 2) (mem_arrhU_iv (by norm_num) (by norm_num) (QIv.mem_const lo) hlo0 hdLo))
-  have hgHi := QIv.mem_sub (QIv.mem_sub (QIv.mem_const hi) (QIv.mem_const 1))
-    (QIv.mem_mul (QIv.mem_const 2) (mem_arrhU_iv (by norm_num) (by norm_num) (QIv.mem_const hi) (lt_trans hlo0 hlohi) hdHi))
+  have hgLo := mem_arrh1G_iv (Tc := 1) (QIv.mem_const lo) hlo0 hdLo
+  have hgHi := mem_arrh1G_iv (Tc := 1) (QIv.mem_const hi) (lt_trans hlo0 hlohi) hdHi
   have hderiv_rhs : ∀ t : ℝ, 0 < t →
       deriv (arrh1RHS 1 2 10 150) t = -(1 - 2 * (10 / t ^ 2) * arrhU 10 150 t * (1 - arrhU 10 150 t)) := by
     intro t ht
@@ -545,30 +585,32 @@ private lemma arrh1_root_of_check {lo hi : ℚ} {stable : Bool}
   cases stable with
   | true =>
     simp only [↓reduceIte, decide_eq_true_eq] at hcond
-    have hneg : arrh1G 1 2 10 150 (lo : ℝ) < 0 := QIv.neg_of_hi_neg (by simpa [arrh1G, arrh1GIv] using hgLo) hcond.1
-    have hpos : 0 < arrh1G 1 2 10 150 (hi : ℝ) := QIv.pos_of_lo_pos (by simpa [arrh1G, arrh1GIv] using hgHi) hcond.2.1
+    have hneg : arrh1G 1 2 10 150 (lo : ℝ) < 0 := by
+      have := QIv.neg_of_hi_neg hgLo hcond.1; norm_num at this; exact this
+    have hpos : 0 < arrh1G 1 2 10 150 (hi : ℝ) := by
+      have := QIv.pos_of_lo_pos hgHi hcond.2.1; norm_num at this; exact this
     rcases intermediate_value_Icc (le_of_lt hlohiR) hcont ⟨le_of_lt hneg, le_of_lt hpos⟩ with ⟨T, hTmem, hG0⟩
     have hTpos : 0 < T := by linarith [hTmem.1]
-    have hdu := mem_arrhDU_iv (g := 10) (Da := 150) (T := ⟨lo, hi⟩) (by norm_num) (by norm_num) hTmem hlo0 hI2 hdI
-    have hdg := QIv.mem_sub (QIv.mem_const 1) (QIv.mem_mul (QIv.const 2 |> QIv.mem_const) hdu)
-    have hdg_pos : 0 < 1 - 2 * (10 / T ^ 2) * arrhU 10 150 T * (1 - arrhU 10 150 T) := by
-      have h := QIv.pos_of_lo_pos hdg hcond.2.2
-      convert h using 1; norm_num; ring
-    refine ⟨T, hTmem.1, hTmem.2, hTpos, by unfold arrh1RHS arrh1G at hG0 ⊢; linarith,
-      fun _ => by rw [hderiv_rhs T hTpos]; linarith, fun h => by cases h⟩
+    have hdg := mem_arrh1dG_iv (I := ⟨lo, hi⟩) hTmem hlo0 hI2 hdI
+    have hdg_pos : 0 < 1 - 2 * (10 / T ^ 2) * arrhU 10 150 T * (1 - arrhU 10 150 T) :=
+      QIv.pos_of_lo_pos hdg hcond.2.2
+    have hR0 : arrh1RHS 1 2 10 150 T = 0 := by unfold arrh1RHS; unfold arrh1G at hG0; linarith
+    refine ⟨T, hTmem.1, hTmem.2, hTpos, hR0,
+      fun _ => by rw [hderiv_rhs T hTpos]; linarith, fun h => Bool.noConfusion h⟩
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at hcond
-    have hpos : 0 < arrh1G 1 2 10 150 (lo : ℝ) := QIv.pos_of_lo_pos (by simpa [arrh1G, arrh1GIv] using hgLo) hcond.1
-    have hneg : arrh1G 1 2 10 150 (hi : ℝ) < 0 := QIv.neg_of_hi_neg (by simpa [arrh1G, arrh1GIv] using hgHi) hcond.2.1
+    have hpos : 0 < arrh1G 1 2 10 150 (lo : ℝ) := by
+      have := QIv.pos_of_lo_pos hgLo hcond.1; norm_num at this; exact this
+    have hneg : arrh1G 1 2 10 150 (hi : ℝ) < 0 := by
+      have := QIv.neg_of_hi_neg hgHi hcond.2.1; norm_num at this; exact this
     rcases intermediate_value_Icc' (le_of_lt hlohiR) hcont ⟨le_of_lt hneg, le_of_lt hpos⟩ with ⟨T, hTmem, hG0⟩
     have hTpos : 0 < T := by linarith [hTmem.1]
-    have hdu := mem_arrhDU_iv (g := 10) (Da := 150) (T := ⟨lo, hi⟩) (by norm_num) (by norm_num) hTmem hlo0 hI2 hdI
-    have hdg := QIv.mem_sub (QIv.mem_const 1) (QIv.mem_mul (QIv.const 2 |> QIv.mem_const) hdu)
-    have hdg_neg : 1 - 2 * (10 / T ^ 2) * arrhU 10 150 T * (1 - arrhU 10 150 T) < 0 := by
-      have h := QIv.neg_of_hi_neg hdg hcond.2.2
-      convert h using 1; norm_num; ring
-    refine ⟨T, hTmem.1, hTmem.2, hTpos, by unfold arrh1RHS arrh1G at hG0 ⊢; linarith,
-      fun h => by cases h, fun _ => by rw [hderiv_rhs T hTpos]; linarith⟩
+    have hdg := mem_arrh1dG_iv (I := ⟨lo, hi⟩) hTmem hlo0 hI2 hdI
+    have hdg_neg : 1 - 2 * (10 / T ^ 2) * arrhU 10 150 T * (1 - arrhU 10 150 T) < 0 :=
+      QIv.neg_of_hi_neg hdg hcond.2.2
+    have hR0 : arrh1RHS 1 2 10 150 T = 0 := by unfold arrh1RHS; unfold arrh1G at hG0; linarith
+    refine ⟨T, hTmem.1, hTmem.2, hTpos, hR0,
+      fun h => Bool.noConfusion h, fun _ => by rw [hderiv_rhs T hTpos]; linarith⟩
 
 private lemma arrh1_fold_of_check {lo hi : ℚ} {posToNeg : Bool}
     (hok : checkArrh1Fold lo hi posToNeg = true) :
@@ -580,46 +622,38 @@ private lemma arrh1_fold_of_check {lo hi : ℚ} {posToNeg : Bool}
   have hlohiR : (lo : ℝ) < (hi : ℝ) := by exact_mod_cast hlohi
   let g1 : ℝ → ℝ := fun t => 1 - 2 * (10 / t ^ 2) * arrhU 10 150 t * (1 - arrhU 10 150 t)
   have hcont : ContinuousOn g1 (Set.Icc (lo : ℝ) (hi : ℝ)) := fun t ht =>
-    (hasDerivAt_arrh1G_deriv 2 10 150 (by norm_num) (by have : (0 : ℝ) < lo := by exact_mod_cast hlo0; linarith [ht.1])).continuousAt.continuousWithinAt
-  have hduLo := mem_arrhDU_iv (g := 10) (Da := 150) (T := QIv.const lo) (by norm_num) (by norm_num) (QIv.mem_const lo) hlo0 hlo2 hdLo
-  have hduHi := mem_arrhDU_iv (g := 10) (Da := 150) (T := QIv.const hi) (by norm_num) (by norm_num) (QIv.mem_const hi) (lt_trans hlo0 hlohi) hhi2 hdHi
-  have hdgLo := QIv.mem_sub (QIv.mem_const 1) (QIv.mem_mul (QIv.mem_const 2) hduLo)
-  have hdgHi := QIv.mem_sub (QIv.mem_const 1) (QIv.mem_mul (QIv.mem_const 2) hduHi)
+    (hasDerivAt_arrh1G_deriv 2 10 150 (by norm_num)
+      (by have : (0 : ℝ) < lo := by exact_mod_cast hlo0; linarith [ht.1])).continuousAt.continuousWithinAt
+  have hdgLo := mem_arrh1dG_iv (QIv.mem_const lo) hlo0 hlo2 hdLo
+  have hdgHi := mem_arrh1dG_iv (QIv.mem_const hi) (lt_trans hlo0 hlohi) hhi2 hdHi
   have hex : ∃ T ∈ Set.Icc (lo : ℝ) (hi : ℝ), g1 T = 0 := by
     cases posToNeg with
     | true =>
       simp only [↓reduceIte, decide_eq_true_eq] at hcond
-      have h1 : 0 < g1 (lo : ℝ) := by
-        have := QIv.pos_of_lo_pos hdgLo hcond.1; convert this using 1; dsimp [g1]; norm_num; ring
-      have h2 : g1 (hi : ℝ) < 0 := by
-        have := QIv.neg_of_hi_neg hdgHi hcond.2; convert this using 1; dsimp [g1]; norm_num; ring
-      exact intermediate_value_Icc' (le_of_lt hlohiR) hcont ⟨le_of_lt h2, le_of_lt h1⟩
+      exact intermediate_value_Icc' (le_of_lt hlohiR) hcont
+        ⟨le_of_lt (QIv.neg_of_hi_neg hdgHi hcond.2), le_of_lt (QIv.pos_of_lo_pos hdgLo hcond.1)⟩
     | false =>
       simp only [Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at hcond
-      have h1 : g1 (lo : ℝ) < 0 := by
-        have := QIv.neg_of_hi_neg hdgLo hcond.1; convert this using 1; dsimp [g1]; norm_num; ring
-      have h2 : 0 < g1 (hi : ℝ) := by
-        have := QIv.pos_of_lo_pos hdgHi hcond.2; convert this using 1; dsimp [g1]; norm_num; ring
-      exact intermediate_value_Icc (le_of_lt hlohiR) hcont ⟨le_of_lt h1, le_of_lt h2⟩
+      exact intermediate_value_Icc (le_of_lt hlohiR) hcont
+        ⟨le_of_lt (QIv.neg_of_hi_neg hdgLo hcond.1), le_of_lt (QIv.pos_of_lo_pos hdgHi hcond.2)⟩
   rcases hex with ⟨T, hTmem, hg0⟩
   have hTpos : 0 < T := by have : (0 : ℝ) < lo := by exact_mod_cast hlo0; linarith [hTmem.1]
-  let Tc : ℝ := T - 2 * arrhU 10 150 T
-  have hTc_mem := QIv.mem_sub (QIv.mem_sub hTmem (QIv.mem_const 0))
-    (QIv.mem_mul (QIv.mem_const 2) (mem_arrhU_iv (by norm_num) (by norm_num) hTmem hlo0 hdI))
+  let Tc : ℝ := arrh1G 0 2 10 150 T
+  have hTc_mem := mem_arrh1G_iv (Tc := 0) (I := ⟨lo, hi⟩) hTmem hlo0 hdI
   have hTc_pos : 0 < Tc := by
-    have := QIv.pos_of_lo_pos hTc_mem htcPos; convert this using 1; dsimp [Tc]; norm_num
+    have := QIv.pos_of_lo_pos hTc_mem htcPos; simpa [Tc] using this
   have hderiv : deriv (arrh1RHS Tc 2 10 150) T = 0 := by
     have hfun : arrh1RHS Tc 2 10 150 = fun s => -arrh1G Tc 2 10 150 s := by
       ext s; unfold arrh1RHS arrh1G; ring
     rw [hfun, (hasDerivAt_arrh1G Tc 2 10 150 (by norm_num) (ne_of_gt hTpos)).neg.deriv]
     dsimp [g1] at hg0; linarith
-  exact ⟨T, Tc, hTmem.1, hTmem.2, hTpos, hTc_pos, by dsimp [Tc, arrh1RHS]; ring, hderiv⟩
+  exact ⟨T, Tc, hTmem.1, hTmem.2, hTpos, hTc_pos, by dsimp [Tc, arrh1RHS, arrh1G]; ring, hderiv⟩
 
-private lemma cert_1D_E1 : checkArrh1Root 1 (21/20) true = true := by decide
-private lemma cert_1D_E2 : checkArrh1Root (197/100) (199/100) false = true := by decide
-private lemma cert_1D_E3 : checkArrh1Root (239/100) (12/5) true = true := by decide
-private lemma cert_1D_F1 : checkArrh1Fold (7/5) (71/50) true = true := by decide
-private lemma cert_1D_F2 : checkArrh1Fold (109/50) (11/5) false = true := by decide
+private lemma cert_1D_E1 : checkArrh1Root 1 (21/20) true = true := by decide +kernel
+private lemma cert_1D_E2 : checkArrh1Root (197/100) (199/100) false = true := by decide +kernel
+private lemma cert_1D_E3 : checkArrh1Root (239/100) (12/5) true = true := by decide +kernel
+private lemma cert_1D_F1 : checkArrh1Fold (7/5) (71/50) true = true := by decide +kernel
+private lemma cert_1D_F2 : checkArrh1Fold (109/50) (11/5) false = true := by decide +kernel
 
 /-- Certified bistability + 2 exact fold bifurcations for the 1-reaction Arrhenius CSTR at
     `(Tc, B, γ, Da) = (1, 2, 10, 150)`. -/
@@ -737,8 +771,8 @@ lemma arrh3D_schur_det (T : ℝ) :
   have h1 : 1 + arrhA 20 22000 T ≠ 0 := by linarith [arrhA_pos (γ := 20) (T := T) (by norm_num : (0 : ℝ) < 22000)]
   have h2 : 1 + arrhA 60 163000 T ≠ 0 := by linarith [arrhA_pos (γ := 60) (T := T) (by norm_num : (0 : ℝ) < 163000)]
   simp only [arrh3DJac, arrh3DState, arrh3DdF, arrhU, Matrix.det_fin_three,
-    Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons,
-    Fin.isValue]
+    Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.cons_val_two, Matrix.head_cons, Fin.isValue]
   field_simp [h1, h2]
   ring
 
@@ -748,13 +782,16 @@ lemma arrh3DState_steady {Tc T : ℝ} (hF : arrh3DF Tc T = 0) :
   have h2 : 1 + arrhA 60 163000 T ≠ 0 := by linarith [arrhA_pos (γ := 60) (T := T) (by norm_num : (0 : ℝ) < 163000)]
   ext i
   fin_cases i
-  · simp only [arrh3DRHS, arrh3DState, Pi.zero_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
+  · simp only [arrh3DRHS, arrh3DState, Pi.zero_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
+      Matrix.cons_val_two, Matrix.head_cons]
     field_simp [h1]; ring
-  · simp only [arrh3DRHS, arrh3DState, Pi.zero_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
+  · simp only [arrh3DRHS, arrh3DState, Pi.zero_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
+      Matrix.cons_val_two, Matrix.head_cons]
     field_simp [h1, h2]; ring
-  · simp only [arrh3DRHS, arrh3DState, Pi.zero_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
+  · simp only [arrh3DRHS, arrh3DState, Pi.zero_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
+      Matrix.cons_val_two, Matrix.head_cons]
     unfold arrh3DF arrhU at hF
-    field_simp [h1, h2] at hF ⊢; linarith
+    field_simp [h1, h2] at hF ⊢; linear_combination -hF
 
 /-! #### Kernel-decidable 3D root, 3x3 Routh-Hurwitz, and fold checkers -/
 
@@ -822,25 +859,35 @@ private lemma mem_arrh3DF_iv {Tc : ℚ} {I : QIv} {t : ℝ} (hI : I.mem t) (hIpo
     (h1 : 0 < (QIv.add (QIv.const 1) (QIv.mul (QIv.const 22000) (QIv.expNeg 8 (QIv.divPos (QIv.const 20) I)))).lo)
     (h2 : 0 < (QIv.add (QIv.const 1) (QIv.mul (QIv.const 163000) (QIv.expNeg 8 (QIv.divPos (QIv.const 60) I)))).lo) :
     (arrh3DFIv Tc I).mem (arrh3DF (Tc : ℝ) t) := by
-  have hu1 := mem_arrhU_iv (by norm_num) (by norm_num) hI hIpos h1
-  have hu2 := mem_arrhU_iv (by norm_num) (by norm_num) hI hIpos h2
+  have hu1 := mem_arrhU_iv (g := 20) (Da := 22000) (by norm_num) hI hIpos h1
+  have hu2 := mem_arrhU_iv (g := 60) (Da := 163000) (by norm_num) hI hIpos h2
   have h := QIv.mem_sub (QIv.mem_sub hI (QIv.mem_const Tc))
     (QIv.mem_mul hu1 (QIv.mem_add (QIv.mem_const 2) (QIv.mem_mul (QIv.mem_const 4) hu2)))
-  simpa [arrh3DF, arrh3DFIv] using h
+  have heq : t - (Tc : ℝ) - arrhU ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) t *
+      (((2 : ℚ) : ℝ) + ((4 : ℚ) : ℝ) * arrhU ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) t) =
+      arrh3DF (Tc : ℝ) t := by unfold arrh3DF; norm_num
+  rwa [heq] at h
 
 private lemma mem_arrh3DdF_iv {I : QIv} {t : ℝ} (hI : I.mem t) (hIpos : 0 < I.lo)
     (hI2 : 0 < (QIv.mul I I).lo)
     (h1 : 0 < (QIv.add (QIv.const 1) (QIv.mul (QIv.const 22000) (QIv.expNeg 8 (QIv.divPos (QIv.const 20) I)))).lo)
     (h2 : 0 < (QIv.add (QIv.const 1) (QIv.mul (QIv.const 163000) (QIv.expNeg 8 (QIv.divPos (QIv.const 60) I)))).lo) :
     (arrh3DdFIv I).mem (arrh3DdF t) := by
-  have hu1 := mem_arrhU_iv (by norm_num) (by norm_num) hI hIpos h1
-  have hu2 := mem_arrhU_iv (by norm_num) (by norm_num) hI hIpos h2
-  have hdu1 := mem_arrhDU_iv (by norm_num) (by norm_num) hI hIpos hI2 h1
-  have hdu2 := mem_arrhDU_iv (by norm_num) (by norm_num) hI hIpos hI2 h2
+  have hu1 := mem_arrhU_iv (g := 20) (Da := 22000) (by norm_num) hI hIpos h1
+  have hu2 := mem_arrhU_iv (g := 60) (Da := 163000) (by norm_num) hI hIpos h2
+  have hdu1 := mem_arrhDU_iv (g := 20) (Da := 22000) (by norm_num) hI hIpos hI2 h1
+  have hdu2 := mem_arrhDU_iv (g := 60) (Da := 163000) (by norm_num) hI hIpos hI2 h2
   have h := QIv.mem_sub (QIv.mem_const 1)
     (QIv.mem_add (QIv.mem_mul hdu1 (QIv.mem_add (QIv.mem_const 2) (QIv.mem_mul (QIv.mem_const 4) hu2)))
       (QIv.mem_mul (QIv.mem_mul (QIv.mem_const 4) hu1) hdu2))
-  simpa [arrh3DdF, arrh3DdFIv] using h
+  have heq : ((1 : ℚ) : ℝ) - ((((20 : ℚ) : ℝ) / t ^ 2 * arrhU ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) t *
+      (1 - arrhU ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) t)) *
+      (((2 : ℚ) : ℝ) + ((4 : ℚ) : ℝ) * arrhU ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) t) +
+      ((4 : ℚ) : ℝ) * arrhU ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) t *
+      (((60 : ℚ) : ℝ) / t ^ 2 * arrhU ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) t *
+      (1 - arrhU ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) t))) = arrh3DdF t := by
+    unfold arrh3DdF; norm_num
+  rwa [heq] at h
 
 private lemma arrh3D_root_of_check {lo hi : ℚ} {stable : Bool}
     (hok : checkArrh3DRoot lo hi stable = true) :
@@ -881,15 +928,19 @@ private lemma arrh3D_root_of_check {lo hi : ℚ} {stable : Bool}
     have hu1 := QIv.mem_divPos ha1 hp1 h1I
     have hu2 := QIv.mem_divPos ha2 hp2 h2I
     have hinvT2 := QIv.mem_invPos (by simpa [sq] using QIv.mem_mul hTmem hTmem : (QIv.mul ⟨lo, hi⟩ ⟨lo, hi⟩).mem (T ^ 2)) hI2
-    have hr1 : (QIv.mul (QIv.mul (QIv.const 20) (QIv.invPos (QIv.mul ⟨lo, hi⟩ ⟨lo, hi⟩)))
-        (QIv.divPos _ _)).mem (arrhA 20 22000 T * (20 / T ^ 2) * (1 / (1 + arrhA 20 22000 T))) := by
-      have h := QIv.mem_mul (QIv.mem_mul (QIv.mem_const 20) hinvT2) hu1
-      convert h using 1; norm_num; ring
-    have hr2 : (QIv.mul (QIv.mul (QIv.mul (QIv.const 60) (QIv.invPos (QIv.mul ⟨lo, hi⟩ ⟨lo, hi⟩)))
-        (QIv.divPos _ _)) (QIv.divPos _ _)).mem
-        (arrhA 60 163000 T * (60 / T ^ 2) * (arrhA 20 22000 T / ((1 + arrhA 20 22000 T) * (1 + arrhA 60 163000 T)))) := by
-      have h := QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_const 60) hinvT2) hu1) hu2
-      convert h using 1; norm_num; ring
+    have hr1_raw := QIv.mem_mul (QIv.mem_mul (QIv.mem_const 20) hinvT2) hu1
+    have er1 : ((20 : ℚ) : ℝ) * (T ^ 2)⁻¹ * (arrhA ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) T /
+        (((1 : ℚ) : ℝ) + arrhA ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) T)) =
+        arrhA 20 22000 T * (20 / T ^ 2) * (1 / (1 + arrhA 20 22000 T)) := by norm_num; ring
+    have hr1 := er1 ▸ hr1_raw
+    have hr2_raw := QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_const 60) hinvT2) hu1) hu2
+    have er2 : ((60 : ℚ) : ℝ) * (T ^ 2)⁻¹ * (arrhA ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) T /
+        (((1 : ℚ) : ℝ) + arrhA ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) T)) *
+        (arrhA ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) T /
+        (((1 : ℚ) : ℝ) + arrhA ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) T)) =
+        arrhA 60 163000 T * (60 / T ^ 2) * (arrhA 20 22000 T / ((1 + arrhA 20 22000 T) * (1 + arrhA 60 163000 T))) := by
+      norm_num; ring
+    have hr2 := er2 ▸ hr2_raw
     have hd3 := QIv.mem_sub (QIv.mem_sub (QIv.mem_const 1) (QIv.mem_mul (QIv.mem_const 2) hr1))
       (QIv.mem_mul (QIv.mem_const 4) hr2)
     have hc1 := QIv.mem_add (QIv.mem_add hp1 hp2) hd3
@@ -924,8 +975,10 @@ private lemma arrh3D_root_of_check {lo hi : ℚ} {stable : Bool}
   cases stable with
   | true =>
     simp only [↓reduceIte, decide_eq_true_eq] at hcond
-    have hneg : arrh3DF 1 (lo : ℝ) < 0 := QIv.neg_of_hi_neg (by simpa using hfLo) hcond.1
-    have hpos : 0 < arrh3DF 1 (hi : ℝ) := QIv.pos_of_lo_pos (by simpa using hfHi) hcond.2.1
+    have hneg : arrh3DF 1 (lo : ℝ) < 0 := by
+      have := QIv.neg_of_hi_neg hfLo hcond.1; norm_num at this; exact this
+    have hpos : 0 < arrh3DF 1 (hi : ℝ) := by
+      have := QIv.pos_of_lo_pos hfHi hcond.2.1; norm_num at this; exact this
     rcases intermediate_value_Icc (le_of_lt hlohiR) hcont ⟨le_of_lt hneg, le_of_lt hpos⟩ with ⟨T, hTmem, hF0⟩
     have hTpos : 0 < T := by linarith [hTmem.1]
     have ⟨hc1m, hc3m, hH2m⟩ := hRH_mem T hTmem
@@ -936,11 +989,13 @@ private lemma arrh3D_root_of_check {lo hi : ℚ} {stable : Bool}
     have hfmat : fderivMatrix (arrh3DRHS 1) (arrh3DState T) = arrh3DJac (arrh3DState T) :=
       fderivMatrix_arrh3D_eq 1 (by simp [arrh3DState]; exact ne_of_gt hTpos)
     refine ⟨T, hTmem.1, hTmem.2, hTpos, arrh3DState_steady hF0, hposState T hTpos,
-      fun _ => by simpa [IsExpStable, hfmat] using hstab, fun h => by cases h⟩
+      fun _ => by simpa [IsExpStable, hfmat] using hstab, fun h => Bool.noConfusion h⟩
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at hcond
-    have hpos : 0 < arrh3DF 1 (lo : ℝ) := QIv.pos_of_lo_pos (by simpa using hfLo) hcond.1
-    have hneg : arrh3DF 1 (hi : ℝ) < 0 := QIv.neg_of_hi_neg (by simpa using hfHi) hcond.2.1
+    have hpos : 0 < arrh3DF 1 (lo : ℝ) := by
+      have := QIv.pos_of_lo_pos hfLo hcond.1; norm_num at this; exact this
+    have hneg : arrh3DF 1 (hi : ℝ) < 0 := by
+      have := QIv.neg_of_hi_neg hfHi hcond.2.1; norm_num at this; exact this
     rcases intermediate_value_Icc' (le_of_lt hlohiR) hcont ⟨le_of_lt hneg, le_of_lt hpos⟩ with ⟨T, hTmem, hF0⟩
     have hTpos : 0 < T := by linarith [hTmem.1]
     have ⟨_, hc3m, _⟩ := hRH_mem T hTmem
@@ -951,7 +1006,7 @@ private lemma arrh3D_root_of_check {lo hi : ℚ} {stable : Bool}
     have hfmat : fderivMatrix (arrh3DRHS 1) (arrh3DState T) = arrh3DJac (arrh3DState T) :=
       fderivMatrix_arrh3D_eq 1 (by simp [arrh3DState]; exact ne_of_gt hTpos)
     refine ⟨T, hTmem.1, hTmem.2, hTpos, arrh3DState_steady hF0, hposState T hTpos,
-      fun h => by cases h, fun _ => by simpa [IsUnstable, hfmat] using hunst⟩
+      fun h => Bool.noConfusion h, fun _ => by simpa [IsUnstable, hfmat] using hunst⟩
 
 private lemma arrh3D_fold_of_check {lo hi : ℚ} {posToNeg : Bool}
     (hok : checkArrh3DFold lo hi posToNeg = true) :
@@ -994,8 +1049,10 @@ private lemma arrh3D_fold_of_check {lo hi : ℚ} {posToNeg : Bool}
   have hTpos : 0 < T := by linarith [hTmem.1]
   let Tc : ℝ := arrh3DF 0 T
   have hTc_pos : 0 < Tc := by
-    have hm := mem_arrh3DF_iv (Tc := 0) hTmem hlo0 h1I h2I
-    simpa [Tc] using QIv.pos_of_lo_pos hm htcPos
+    have hm := mem_arrh3DF_iv (Tc := 0) (I := ⟨lo, hi⟩) hTmem hlo0 h1I h2I
+    have h := QIv.pos_of_lo_pos hm htcPos
+    norm_num at h
+    exact h
   have hF0 : arrh3DF Tc T = 0 := by dsimp [Tc, arrh3DF]; ring
   have hdet0 : (fderivMatrix (arrh3DRHS Tc) (arrh3DState T)).det = 0 := by
     rw [fderivMatrix_arrh3D_eq Tc (by simp [arrh3DState]; exact ne_of_gt hTpos)]
@@ -1009,15 +1066,15 @@ private lemma arrh3D_fold_of_check {lo hi : ℚ} {posToNeg : Bool}
     fin_cases i <;> simp [arrh3DState] <;> positivity
   exact ⟨T, Tc, hTmem.1, hTmem.2, hTpos, hTc_pos, hposState, arrh3DState_steady hF0, hdet0⟩
 
-private lemma cert_3D_E1 : checkArrh3DRoot 1 (101/100) true = true := by decide
-private lemma cert_3D_E2 : checkArrh3DRoot 2 (201/100) false = true := by decide
-private lemma cert_3D_E3 : checkArrh3DRoot (291/100) (73/25) true = true := by decide
-private lemma cert_3D_E4 : checkArrh3DRoot 5 (501/100) false = true := by decide
-private lemma cert_3D_E5 : checkArrh3DRoot (171/25) (137/20) true = true := by decide
-private lemma cert_3D_F1 : checkArrh3DFold (79/50) (8/5) true = true := by decide
-private lemma cert_3D_F2 : checkArrh3DFold (59/25) (119/50) false = true := by decide
-private lemma cert_3D_F3 : checkArrh3DFold (207/50) (104/25) true = true := by decide
-private lemma cert_3D_F4 : checkArrh3DFold (144/25) (289/50) false = true := by decide
+private lemma cert_3D_E1 : checkArrh3DRoot 1 (101/100) true = true := by decide +kernel
+private lemma cert_3D_E2 : checkArrh3DRoot 2 (201/100) false = true := by decide +kernel
+private lemma cert_3D_E3 : checkArrh3DRoot (291/100) (73/25) true = true := by decide +kernel
+private lemma cert_3D_E4 : checkArrh3DRoot 5 (501/100) false = true := by decide +kernel
+private lemma cert_3D_E5 : checkArrh3DRoot (171/25) (137/20) true = true := by decide +kernel
+private lemma cert_3D_F1 : checkArrh3DFold (79/50) (8/5) true = true := by decide +kernel
+private lemma cert_3D_F2 : checkArrh3DFold (59/25) (119/50) false = true := by decide +kernel
+private lemma cert_3D_F3 : checkArrh3DFold (207/50) (104/25) true = true := by decide +kernel
+private lemma cert_3D_F4 : checkArrh3DFold (144/25) (289/50) false = true := by decide +kernel
 
 /-- Certified tristability (5 steady states: 3 exponentially stable via 3x3 Routh-Hurwitz,
     2 unstable) and 4 exact 3D fold bifurcations (`det(fderivMatrix) = 0`) for the
@@ -1055,14 +1112,14 @@ theorem arrhenius_2rxn_tristable_5_and_folds :
     · intro i j hij
       fin_cases i <;> fin_cases j <;> simp only [E, arrh3DState, Matrix.cons_val_zero,
         Matrix.cons_val_one, Matrix.cons_val_two, Matrix.cons_val, Matrix.head_cons,
-        Fin.mk_lt_mk] at hij ⊢ <;> omega <|> linarith
+        Fin.mk_lt_mk] at hij ⊢ <;> (first | omega | linarith)
     · intro k i; fin_cases k <;> dsimp [E] <;> exact (by assumption) i
     · intro k; fin_cases k <;> dsimp [E] <;> assumption
   · refine ⟨X, Tc, ?_, ?_, ?_, ?_, ?_⟩
     · intro i j hij
       fin_cases i <;> fin_cases j <;> simp only [X, arrh3DState, Matrix.cons_val_zero,
         Matrix.cons_val_one, Matrix.cons_val_two, Matrix.cons_val, Matrix.head_cons,
-        Fin.mk_lt_mk] at hij ⊢ <;> omega <|> linarith
+        Fin.mk_lt_mk] at hij ⊢ <;> (first | omega | linarith)
     · intro k i; fin_cases k <;> dsimp [X] <;> exact (by assumption) i
     · intro k; fin_cases k <;> dsimp [Tc] <;> assumption
     · intro k; fin_cases k <;> dsimp [X, Tc] <;> assumption
@@ -1129,13 +1186,16 @@ theorem fderivMatrix_arrh4D_eq (Tc : ℝ) {x : Fin 4 → ℝ} (hT : x 3 ≠ 0) :
   let p3 : (Fin 4 → ℝ) →L[ℝ] ℝ := ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 3
   have ha1 : HasFDerivAt (fun y : Fin 4 → ℝ => arrhA 20 22000 (y 3))
       ((arrhA 20 22000 (x 3) * (20 / x 3 ^ 2)) • p3) x :=
-    (hasDerivAt_arrhA 20 22000 hT).comp_hasFDerivAt x (hasFDerivAt_apply (3 : Fin 4) x)
+    HasDerivAt.comp_hasFDerivAt (f := arrhA 20 22000) x (hasDerivAt_arrhA 20 22000 hT)
+      (hasFDerivAt_apply (3 : Fin 4) x)
   have ha2 : HasFDerivAt (fun y : Fin 4 → ℝ => arrhA 60 163000 (y 3))
       ((arrhA 60 163000 (x 3) * (60 / x 3 ^ 2)) • p3) x :=
-    (hasDerivAt_arrhA 60 163000 hT).comp_hasFDerivAt x (hasFDerivAt_apply (3 : Fin 4) x)
+    HasDerivAt.comp_hasFDerivAt (f := arrhA 60 163000) x (hasDerivAt_arrhA 60 163000 hT)
+      (hasFDerivAt_apply (3 : Fin 4) x)
   have ha3 : HasFDerivAt (fun y : Fin 4 → ℝ => arrhA 140 1200000 (y 3))
       ((arrhA 140 1200000 (x 3) * (140 / x 3 ^ 2)) • p3) x :=
-    (hasDerivAt_arrhA 140 1200000 hT).comp_hasFDerivAt x (hasFDerivAt_apply (3 : Fin 4) x)
+    HasDerivAt.comp_hasFDerivAt (f := arrhA 140 1200000) x (hasDerivAt_arrhA 140 1200000 hT)
+      (hasFDerivAt_apply (3 : Fin 4) x)
   have hmul1 : HasFDerivAt (fun y : Fin 4 → ℝ => arrhA 20 22000 (y 3) * y 0)
       (arrhA 20 22000 (x 3) • p0 + (arrhA 20 22000 (x 3) * (20 / x 3 ^ 2) * x 0) • p3) x := by
     convert ha1.mul (hasFDerivAt_apply (0 : Fin 4) x) using 1
@@ -1190,8 +1250,8 @@ lemma arrh4D_schur_det (T : ℝ) :
   have h3 : 1 + arrhA 140 1200000 T ≠ 0 := by linarith [arrhA_pos (γ := 140) (T := T) (by norm_num : (0 : ℝ) < 1200000)]
   rw [det_fin_four]
   simp only [arrh4DJac, arrh4DState, arrh4DdF, arrhU, Matrix.of_apply, Matrix.cons_val',
-    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.cons_val,
-    Matrix.head_cons, Fin.isValue]
+    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.cons_val_three,
+    Matrix.cons_val, Matrix.head_cons, Matrix.vecHead, Matrix.vecTail, Fin.isValue]
   field_simp [h1, h2, h3]
   ring
 
@@ -1202,19 +1262,14 @@ lemma arrh4DState_steady {Tc T : ℝ} (hF : arrh4DF Tc T = 0) :
   have h3 : 1 + arrhA 140 1200000 T ≠ 0 := by linarith [arrhA_pos (γ := 140) (T := T) (by norm_num : (0 : ℝ) < 1200000)]
   ext i
   fin_cases i
+  · simp [arrh4DRHS, arrh4DState]; field_simp [h1]; ring
+  · simp [arrh4DRHS, arrh4DState]; field_simp [h1, h2]; ring
+  · simp [arrh4DRHS, arrh4DState]; field_simp [h1, h2, h3]; ring
   · simp only [arrh4DRHS, arrh4DState, Pi.zero_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.cons_val_two, Matrix.cons_val, Matrix.head_cons]
-    field_simp [h1]; ring
-  · simp only [arrh4DRHS, arrh4DState, Pi.zero_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.cons_val_two, Matrix.cons_val, Matrix.head_cons]
-    field_simp [h1, h2]; ring
-  · simp only [arrh4DRHS, arrh4DState, Pi.zero_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.cons_val_two, Matrix.cons_val, Matrix.head_cons]
-    field_simp [h1, h2, h3]; ring
-  · simp only [arrh4DRHS, arrh4DState, Pi.zero_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.cons_val_two, Matrix.cons_val, Matrix.head_cons]
+      Matrix.cons_val_two, Matrix.cons_val_three, Matrix.cons_val, Matrix.head_cons,
+      Matrix.vecHead, Matrix.vecTail]
     unfold arrh4DF arrhU at hF
-    field_simp [h1, h2, h3] at hF ⊢; linarith
+    field_simp [h1, h2, h3] at hF ⊢; linear_combination -hF
 
 /-! #### Kernel-decidable 4D root, 4x4 Routh-Hurwitz, and fold checkers -/
 
@@ -1325,13 +1380,17 @@ private lemma mem_arrh4DF_iv {Tc : ℚ} {I : QIv} {t : ℝ} (hI : I.mem t) (hIpo
     (h2 : 0 < (QIv.add (QIv.const 1) (QIv.mul (QIv.const 163000) (QIv.expNeg 8 (QIv.divPos (QIv.const 60) I)))).lo)
     (h3 : 0 < (QIv.add (QIv.const 1) (QIv.mul (QIv.const 1200000) (QIv.expNeg 8 (QIv.divPos (QIv.const 140) I)))).lo) :
     (arrh4DFIv Tc I).mem (arrh4DF (Tc : ℝ) t) := by
-  have hu1 := mem_arrhU_iv (by norm_num) (by norm_num) hI hIpos h1
-  have hu2 := mem_arrhU_iv (by norm_num) (by norm_num) hI hIpos h2
-  have hu3 := mem_arrhU_iv (by norm_num) (by norm_num) hI hIpos h3
+  have hu1 := mem_arrhU_iv (g := 20) (Da := 22000) (by norm_num) hI hIpos h1
+  have hu2 := mem_arrhU_iv (g := 60) (Da := 163000) (by norm_num) hI hIpos h2
+  have hu3 := mem_arrhU_iv (g := 140) (Da := 1200000) (by norm_num) hI hIpos h3
   have h := QIv.mem_sub (QIv.mem_sub hI (QIv.mem_const Tc))
     (QIv.mem_mul hu1 (QIv.mem_add (QIv.mem_const 2)
       (QIv.mem_mul hu2 (QIv.mem_add (QIv.mem_const 4) (QIv.mem_mul (QIv.mem_const 6) hu3)))))
-  simpa [arrh4DF, arrh4DFIv] using h
+  have heq : t - (Tc : ℝ) - arrhU ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) t *
+      (((2 : ℚ) : ℝ) + arrhU ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) t *
+      (((4 : ℚ) : ℝ) + ((6 : ℚ) : ℝ) * arrhU ((140 : ℚ) : ℝ) ((1200000 : ℚ) : ℝ) t)) =
+      arrh4DF (Tc : ℝ) t := by unfold arrh4DF; norm_num
+  rwa [heq] at h
 
 private lemma mem_arrh4DdF_iv {I : QIv} {t : ℝ} (hI : I.mem t) (hIpos : 0 < I.lo)
     (hI2 : 0 < (QIv.mul I I).lo)
@@ -1339,18 +1398,32 @@ private lemma mem_arrh4DdF_iv {I : QIv} {t : ℝ} (hI : I.mem t) (hIpos : 0 < I.
     (h2 : 0 < (QIv.add (QIv.const 1) (QIv.mul (QIv.const 163000) (QIv.expNeg 8 (QIv.divPos (QIv.const 60) I)))).lo)
     (h3 : 0 < (QIv.add (QIv.const 1) (QIv.mul (QIv.const 1200000) (QIv.expNeg 8 (QIv.divPos (QIv.const 140) I)))).lo) :
     (arrh4DdFIv I).mem (arrh4DdF t) := by
-  have hu1 := mem_arrhU_iv (by norm_num) (by norm_num) hI hIpos h1
-  have hu2 := mem_arrhU_iv (by norm_num) (by norm_num) hI hIpos h2
-  have hu3 := mem_arrhU_iv (by norm_num) (by norm_num) hI hIpos h3
-  have hdu1 := mem_arrhDU_iv (by norm_num) (by norm_num) hI hIpos hI2 h1
-  have hdu2 := mem_arrhDU_iv (by norm_num) (by norm_num) hI hIpos hI2 h2
-  have hdu3 := mem_arrhDU_iv (by norm_num) (by norm_num) hI hIpos hI2 h3
+  have hu1 := mem_arrhU_iv (g := 20) (Da := 22000) (by norm_num) hI hIpos h1
+  have hu2 := mem_arrhU_iv (g := 60) (Da := 163000) (by norm_num) hI hIpos h2
+  have hu3 := mem_arrhU_iv (g := 140) (Da := 1200000) (by norm_num) hI hIpos h3
+  have hdu1 := mem_arrhDU_iv (g := 20) (Da := 22000) (by norm_num) hI hIpos hI2 h1
+  have hdu2 := mem_arrhDU_iv (g := 60) (Da := 163000) (by norm_num) hI hIpos hI2 h2
+  have hdu3 := mem_arrhDU_iv (g := 140) (Da := 1200000) (by norm_num) hI hIpos hI2 h3
   have hh2 := QIv.mem_add (QIv.mem_const 4) (QIv.mem_mul (QIv.mem_const 6) hu3)
   have hh1 := QIv.mem_add (QIv.mem_const 2) (QIv.mem_mul hu2 hh2)
   have h := QIv.mem_sub (QIv.mem_const 1)
     (QIv.mem_add (QIv.mem_add (QIv.mem_mul hdu1 hh1) (QIv.mem_mul (QIv.mem_mul hu1 hdu2) hh2))
       (QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_const 6) hu1) hu2) hdu3))
-  simpa [arrh4DdF, arrh4DdFIv] using h
+  have heq : ((1 : ℚ) : ℝ) -
+      ((((20 : ℚ) : ℝ) / t ^ 2 * arrhU ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) t *
+          (1 - arrhU ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) t)) *
+        (((2 : ℚ) : ℝ) + arrhU ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) t *
+          (((4 : ℚ) : ℝ) + ((6 : ℚ) : ℝ) * arrhU ((140 : ℚ) : ℝ) ((1200000 : ℚ) : ℝ) t)) +
+        arrhU ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) t *
+          (((60 : ℚ) : ℝ) / t ^ 2 * arrhU ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) t *
+            (1 - arrhU ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) t)) *
+          (((4 : ℚ) : ℝ) + ((6 : ℚ) : ℝ) * arrhU ((140 : ℚ) : ℝ) ((1200000 : ℚ) : ℝ) t) +
+        ((6 : ℚ) : ℝ) * arrhU ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) t *
+          arrhU ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) t *
+          (((140 : ℚ) : ℝ) / t ^ 2 * arrhU ((140 : ℚ) : ℝ) ((1200000 : ℚ) : ℝ) t *
+            (1 - arrhU ((140 : ℚ) : ℝ) ((1200000 : ℚ) : ℝ) t))) = arrh4DdF t := by
+    unfold arrh4DdF; norm_num
+  rwa [heq] at h
 
 private lemma arrh4D_root_of_check {lo hi : ℚ} {stable : Bool}
     (hok : checkArrh4DRoot lo hi stable = true) :
@@ -1406,18 +1479,27 @@ private lemma arrh4D_root_of_check {lo hi : ℚ} {stable : Bool}
     have hu2I := QIv.mem_divPos ha2I hp2I h2I
     have hu3I := QIv.mem_divPos ha3I hp3I h3I
     have hinvT2 := QIv.mem_invPos (by simpa [sq] using QIv.mem_mul hTmem hTmem : (QIv.mul ⟨lo, hi⟩ ⟨lo, hi⟩).mem (T ^ 2)) hI2
-    have hr1I : (QIv.mul (QIv.mul (QIv.const 20) (QIv.invPos (QIv.mul ⟨lo, hi⟩ ⟨lo, hi⟩)))
-        (QIv.divPos _ _)).mem r1 := by
-      have h := QIv.mem_mul (QIv.mem_mul (QIv.mem_const 20) hinvT2) hu1I
-      convert h using 1; dsimp [r1, p1]; norm_num; ring
-    have hr2I : (QIv.mul (QIv.mul (QIv.mul (QIv.const 60) (QIv.invPos (QIv.mul ⟨lo, hi⟩ ⟨lo, hi⟩)))
-        (QIv.divPos _ _)) (QIv.divPos _ _)).mem r2 := by
-      have h := QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_const 60) hinvT2) hu1I) hu2I
-      convert h using 1; dsimp [r2, p1, p2]; norm_num; ring
-    have hr3I : (QIv.mul (QIv.mul (QIv.mul (QIv.mul (QIv.const 140) (QIv.invPos (QIv.mul ⟨lo, hi⟩ ⟨lo, hi⟩)))
-        (QIv.divPos _ _)) (QIv.divPos _ _)) (QIv.divPos _ _)).mem r3 := by
-      have h := QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_const 140) hinvT2) hu1I) hu2I) hu3I
-      convert h using 1; dsimp [r3, p1, p2, p3]; norm_num; ring
+    have hr1_raw := QIv.mem_mul (QIv.mem_mul (QIv.mem_const 20) hinvT2) hu1I
+    have er1 : ((20 : ℚ) : ℝ) * (T ^ 2)⁻¹ * (arrhA ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) T /
+        (((1 : ℚ) : ℝ) + arrhA ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) T)) = r1 := by
+      dsimp [r1, p1, a1]; norm_num; ring
+    have hr1I := er1 ▸ hr1_raw
+    have hr2_raw := QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_const 60) hinvT2) hu1I) hu2I
+    have er2 : ((60 : ℚ) : ℝ) * (T ^ 2)⁻¹ * (arrhA ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) T /
+        (((1 : ℚ) : ℝ) + arrhA ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) T)) *
+        (arrhA ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) T /
+        (((1 : ℚ) : ℝ) + arrhA ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) T)) = r2 := by
+      dsimp [r2, p1, p2, a1, a2]; norm_num; ring
+    have hr2I := er2 ▸ hr2_raw
+    have hr3_raw := QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_mul (QIv.mem_const 140) hinvT2) hu1I) hu2I) hu3I
+    have er3 : ((140 : ℚ) : ℝ) * (T ^ 2)⁻¹ * (arrhA ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) T /
+        (((1 : ℚ) : ℝ) + arrhA ((20 : ℚ) : ℝ) ((22000 : ℚ) : ℝ) T)) *
+        (arrhA ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) T /
+        (((1 : ℚ) : ℝ) + arrhA ((60 : ℚ) : ℝ) ((163000 : ℚ) : ℝ) T)) *
+        (arrhA ((140 : ℚ) : ℝ) ((1200000 : ℚ) : ℝ) T /
+        (((1 : ℚ) : ℝ) + arrhA ((140 : ℚ) : ℝ) ((1200000 : ℚ) : ℝ) T)) = r3 := by
+      dsimp [r3, p1, p2, p3, a1, a2, a3]; norm_num; ring
+    have hr3I := er3 ▸ hr3_raw
     have hd4I := QIv.mem_sub (QIv.mem_sub (QIv.mem_sub (QIv.mem_const 1)
       (QIv.mem_mul (QIv.mem_const 2) hr1I)) (QIv.mem_mul (QIv.mem_const 4) hr2I))
       (QIv.mem_mul (QIv.mem_const 6) hr3I)
@@ -1472,8 +1554,10 @@ private lemma arrh4D_root_of_check {lo hi : ℚ} {stable : Bool}
   cases stable with
   | true =>
     simp only [↓reduceIte, decide_eq_true_eq] at hcond
-    have hneg : arrh4DF 1 (lo : ℝ) < 0 := QIv.neg_of_hi_neg (by simpa using hfLo) hcond.1
-    have hpos : 0 < arrh4DF 1 (hi : ℝ) := QIv.pos_of_lo_pos (by simpa using hfHi) hcond.2.1
+    have hneg : arrh4DF 1 (lo : ℝ) < 0 := by
+      have := QIv.neg_of_hi_neg hfLo hcond.1; norm_num at this; exact this
+    have hpos : 0 < arrh4DF 1 (hi : ℝ) := by
+      have := QIv.pos_of_lo_pos hfHi hcond.2.1; norm_num at this; exact this
     rcases intermediate_value_Icc (le_of_lt hlohiR) hcont ⟨le_of_lt hneg, le_of_lt hpos⟩ with ⟨T, hTmem, hF0⟩
     have hTpos : 0 < T := by linarith [hTmem.1]
     have ⟨hc1m, hc3m, hc4m, hh2m, hh3m⟩ := hRH_mem T hTmem
@@ -1486,11 +1570,13 @@ private lemma arrh4D_root_of_check {lo hi : ℚ} {stable : Bool}
     have hfmat : fderivMatrix (arrh4DRHS 1) (arrh4DState T) = arrh4DJac (arrh4DState T) :=
       fderivMatrix_arrh4D_eq 1 (by simp [arrh4DState]; exact ne_of_gt hTpos)
     refine ⟨T, hTmem.1, hTmem.2, hTpos, arrh4DState_steady hF0, hposState T hTpos,
-      fun _ => by simpa [IsExpStable, hfmat] using hstab, fun h => by cases h⟩
+      fun _ => by simpa [IsExpStable, hfmat] using hstab, fun h => Bool.noConfusion h⟩
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at hcond
-    have hpos : 0 < arrh4DF 1 (lo : ℝ) := QIv.pos_of_lo_pos (by simpa using hfLo) hcond.1
-    have hneg : arrh4DF 1 (hi : ℝ) < 0 := QIv.neg_of_hi_neg (by simpa using hfHi) hcond.2.1
+    have hpos : 0 < arrh4DF 1 (lo : ℝ) := by
+      have := QIv.pos_of_lo_pos hfLo hcond.1; norm_num at this; exact this
+    have hneg : arrh4DF 1 (hi : ℝ) < 0 := by
+      have := QIv.neg_of_hi_neg hfHi hcond.2.1; norm_num at this; exact this
     rcases intermediate_value_Icc' (le_of_lt hlohiR) hcont ⟨le_of_lt hneg, le_of_lt hpos⟩ with ⟨T, hTmem, hF0⟩
     have hTpos : 0 < T := by linarith [hTmem.1]
     have ⟨_, _, hc4m, _, _⟩ := hRH_mem T hTmem
@@ -1500,7 +1586,7 @@ private lemma arrh4D_root_of_check {lo hi : ℚ} {stable : Bool}
     have hfmat : fderivMatrix (arrh4DRHS 1) (arrh4DState T) = arrh4DJac (arrh4DState T) :=
       fderivMatrix_arrh4D_eq 1 (by simp [arrh4DState]; exact ne_of_gt hTpos)
     refine ⟨T, hTmem.1, hTmem.2, hTpos, arrh4DState_steady hF0, hposState T hTpos,
-      fun h => by cases h, fun _ => by simpa [IsUnstable, hfmat] using hunst⟩
+      fun h => Bool.noConfusion h, fun _ => by simpa [IsUnstable, hfmat] using hunst⟩
 
 private lemma arrh4D_fold_of_check {lo hi : ℚ} {posToNeg : Bool}
     (hok : checkArrh4DFold lo hi posToNeg = true) :
@@ -1516,9 +1602,9 @@ private lemma arrh4D_fold_of_check {lo hi : ℚ} {posToNeg : Bool}
   have hcont : ContinuousOn arrh4DdF (Set.Icc (lo : ℝ) (hi : ℝ)) := by
     intro t ht
     have ht0 : t ≠ 0 := by linarith [ht.1]
-    have hu1 := (hasDerivAt_arrhU 20 22000 (by norm_num) ht0).continuousAt
-    have hu2 := (hasDerivAt_arrhU 60 163000 (by norm_num) ht0).continuousAt
-    have hu3 := (hasDerivAt_arrhU 140 1200000 (by norm_num) ht0).continuousAt
+    have hu1 : ContinuousAt (arrhU 20 22000) t := (hasDerivAt_arrhU 20 22000 (by norm_num) ht0).continuousAt
+    have hu2 : ContinuousAt (arrhU 60 163000) t := (hasDerivAt_arrhU 60 163000 (by norm_num) ht0).continuousAt
+    have hu3 : ContinuousAt (arrhU 140 1200000) t := (hasDerivAt_arrhU 140 1200000 (by norm_num) ht0).continuousAt
     have hsq : ContinuousAt (fun s : ℝ => s ^ 2) t := by fun_prop
     have hdu1 : ContinuousAt (fun s : ℝ => (20 : ℝ) / s ^ 2 * arrhU 20 22000 s * (1 - arrhU 20 22000 s)) t :=
       ((continuousAt_const.div hsq (pow_ne_zero 2 ht0)).mul hu1).mul (continuousAt_const.sub hu1)
@@ -1526,12 +1612,14 @@ private lemma arrh4D_fold_of_check {lo hi : ℚ} {posToNeg : Bool}
       ((continuousAt_const.div hsq (pow_ne_zero 2 ht0)).mul hu2).mul (continuousAt_const.sub hu2)
     have hdu3 : ContinuousAt (fun s : ℝ => (140 : ℝ) / s ^ 2 * arrhU 140 1200000 s * (1 - arrhU 140 1200000 s)) t :=
       ((continuousAt_const.div hsq (pow_ne_zero 2 ht0)).mul hu3).mul (continuousAt_const.sub hu3)
-    unfold arrh4DdF
-    have h1 := continuousAt_const.add (continuousAt_const.mul hu3)
-    have h2 := continuousAt_const.add (hu2.mul h1)
-    exact (continuousAt_const.sub
-      (((hdu1.mul h2).add ((hu1.mul hdu2).mul h1)).add
-        (((continuousAt_const.mul hu1).mul hu2).mul hdu3))).continuousWithinAt
+    have h1 : ContinuousAt (fun s : ℝ => 4 + 6 * arrhU 140 1200000 s) t :=
+      continuousAt_const.add (continuousAt_const.mul hu3)
+    have h2 : ContinuousAt (fun s : ℝ => 2 + arrhU 60 163000 s * (4 + 6 * arrhU 140 1200000 s)) t :=
+      continuousAt_const.add (hu2.mul h1)
+    have h3 : ContinuousAt (fun s : ℝ => 6 * arrhU 20 22000 s * arrhU 60 163000 s *
+        ((140 : ℝ) / s ^ 2 * arrhU 140 1200000 s * (1 - arrhU 140 1200000 s))) t :=
+      ((continuousAt_const.mul hu1).mul hu2).mul hdu3
+    exact (continuousAt_const.sub (((hdu1.mul h2).add ((hu1.mul hdu2).mul h1)).add h3)).continuousWithinAt
   have hdLo := mem_arrh4DdF_iv (QIv.mem_const lo) hlo0 hlo2 h1Lo h2Lo h3Lo
   have hdHi := mem_arrh4DdF_iv (QIv.mem_const hi) (lt_trans hlo0 hlohi) hhi2 h1Hi h2Hi h3Hi
   have hex : ∃ T ∈ Set.Icc (lo : ℝ) (hi : ℝ), arrh4DdF T = 0 := by
@@ -1548,8 +1636,10 @@ private lemma arrh4D_fold_of_check {lo hi : ℚ} {posToNeg : Bool}
   have hTpos : 0 < T := by linarith [hTmem.1]
   let Tc : ℝ := arrh4DF 0 T
   have hTc_pos : 0 < Tc := by
-    have hm := mem_arrh4DF_iv (Tc := 0) hTmem hlo0 h1I h2I h3I
-    simpa [Tc] using QIv.pos_of_lo_pos hm htcPos
+    have hm := mem_arrh4DF_iv (Tc := 0) (I := ⟨lo, hi⟩) hTmem hlo0 h1I h2I h3I
+    have h := QIv.pos_of_lo_pos hm htcPos
+    norm_num at h
+    exact h
   have hF0 : arrh4DF Tc T = 0 := by dsimp [Tc, arrh4DF]; ring
   have hdet0 : (fderivMatrix (arrh4DRHS Tc) (arrh4DState T)).det = 0 := by
     rw [fderivMatrix_arrh4D_eq Tc (by simp [arrh4DState]; exact ne_of_gt hTpos)]
@@ -1562,19 +1652,19 @@ private lemma arrh4D_fold_of_check {lo hi : ℚ} {posToNeg : Bool}
     fin_cases i <;> simp [arrh4DState] <;> positivity
   exact ⟨T, Tc, hTmem.1, hTmem.2, hTpos, hTc_pos, hposState, arrh4DState_steady hF0, hdet0⟩
 
-private lemma cert_4D_E1 : checkArrh4DRoot 1 (101/100) true = true := by decide
-private lemma cert_4D_E2 : checkArrh4DRoot 2 (201/100) false = true := by decide
-private lemma cert_4D_E3 : checkArrh4DRoot (291/100) (73/25) true = true := by decide
-private lemma cert_4D_E4 : checkArrh4DRoot 5 (501/100) false = true := by decide
-private lemma cert_4D_E5 : checkArrh4DRoot (137/20) (343/50) true = true := by decide
-private lemma cert_4D_E6 : checkArrh4DRoot (501/50) (1003/100) false = true := by decide
-private lemma cert_4D_E7 : checkArrh4DRoot (1269/100) (127/10) true = true := by decide
-private lemma cert_4D_F1 : checkArrh4DFold (79/50) (8/5) true = true := by decide
-private lemma cert_4D_F2 : checkArrh4DFold (59/25) (119/50) false = true := by decide
-private lemma cert_4D_F3 : checkArrh4DFold (207/50) (104/25) true = true := by decide
-private lemma cert_4D_F4 : checkArrh4DFold (144/25) (289/50) false = true := by decide
-private lemma cert_4D_F5 : checkArrh4DFold (431/50) (216/25) true = true := by decide
-private lemma cert_4D_F6 : checkArrh4DFold (56/5) (561/50) false = true := by decide
+private lemma cert_4D_E1 : checkArrh4DRoot 1 (101/100) true = true := by decide +kernel
+private lemma cert_4D_E2 : checkArrh4DRoot 2 (201/100) false = true := by decide +kernel
+private lemma cert_4D_E3 : checkArrh4DRoot (291/100) (73/25) true = true := by decide +kernel
+private lemma cert_4D_E4 : checkArrh4DRoot 5 (501/100) false = true := by decide +kernel
+private lemma cert_4D_E5 : checkArrh4DRoot (137/20) (343/50) true = true := by decide +kernel
+private lemma cert_4D_E6 : checkArrh4DRoot (501/50) (1003/100) false = true := by decide +kernel
+private lemma cert_4D_E7 : checkArrh4DRoot (1269/100) (127/10) true = true := by decide +kernel
+private lemma cert_4D_F1 : checkArrh4DFold (79/50) (8/5) true = true := by decide +kernel
+private lemma cert_4D_F2 : checkArrh4DFold (59/25) (119/50) false = true := by decide +kernel
+private lemma cert_4D_F3 : checkArrh4DFold (207/50) (104/25) true = true := by decide +kernel
+private lemma cert_4D_F4 : checkArrh4DFold (144/25) (289/50) false = true := by decide +kernel
+private lemma cert_4D_F5 : checkArrh4DFold (431/50) (216/25) true = true := by decide +kernel
+private lemma cert_4D_F6 : checkArrh4DFold (56/5) (561/50) false = true := by decide +kernel
 
 /-- Certified TETRASTABILITY (7 steady states: 4 exponentially stable via 4x4 Routh-Hurwitz,
     3 unstable on Mathlib's `fderiv`) and 6 exact 4D fold bifurcations (`det(fderivMatrix) = 0`)
@@ -1619,15 +1709,17 @@ theorem arrhenius_3rxn_tetrastable_7_and_folds :
   · refine ⟨E, ?_, ?_, ?_, hs0 rfl, hs1 rfl, hs2 rfl, hs3 rfl, hs4 rfl, hs5 rfl, hs6 rfl⟩
     · intro i j hij
       fin_cases i <;> fin_cases j <;> simp only [E, arrh4DState, Matrix.cons_val_zero,
-        Matrix.cons_val_one, Matrix.cons_val_two, Matrix.cons_val, Matrix.head_cons,
-        Fin.mk_lt_mk] at hij ⊢ <;> omega <|> linarith
+        Matrix.cons_val_one, Matrix.cons_val_two, Matrix.cons_val_three, Matrix.cons_val,
+        Matrix.head_cons, Matrix.vecHead, Matrix.vecTail, Fin.mk_lt_mk] at hij ⊢ <;>
+        (first | omega | linarith)
     · intro k i; fin_cases k <;> dsimp [E] <;> exact (by assumption) i
     · intro k; fin_cases k <;> dsimp [E] <;> assumption
   · refine ⟨X, Tc, ?_, ?_, ?_, ?_, ?_⟩
     · intro i j hij
       fin_cases i <;> fin_cases j <;> simp only [X, arrh4DState, Matrix.cons_val_zero,
-        Matrix.cons_val_one, Matrix.cons_val_two, Matrix.cons_val, Matrix.head_cons,
-        Fin.mk_lt_mk] at hij ⊢ <;> omega <|> linarith
+        Matrix.cons_val_one, Matrix.cons_val_two, Matrix.cons_val_three, Matrix.cons_val,
+        Matrix.head_cons, Matrix.vecHead, Matrix.vecTail, Fin.mk_lt_mk] at hij ⊢ <;>
+        (first | omega | linarith)
     · intro k i; fin_cases k <;> dsimp [X] <;> exact (by assumption) i
     · intro k; fin_cases k <;> dsimp [Tc] <;> assumption
     · intro k; fin_cases k <;> dsimp [X, Tc] <;> assumption

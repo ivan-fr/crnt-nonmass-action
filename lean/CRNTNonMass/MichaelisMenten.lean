@@ -37,7 +37,7 @@ open scoped BigOperators
 
 /-- General 1-species Michaelis-Menten RHS with `m` signed channels (`c_i > 0` activation,
     `c_i < 0` inhibition, `c_i = 0` inactive channel). -/
-def mmRHS {m : ℕ} (v0 d : ℝ) (c K : Fin m → ℝ) (x : ℝ) : ℝ :=
+noncomputable def mmRHS {m : ℕ} (v0 d : ℝ) (c K : Fin m → ℝ) (x : ℝ) : ℝ :=
   v0 - d * x + ∑ i : Fin m, c i * x / (K i + x)
 
 /-- Sharp `m ≤ 1` obstruction: at most one positive steady state exists. -/
@@ -163,7 +163,7 @@ theorem mm_1species_m_le_3_at_most_3 {v0 d : ℝ} {c K : Fin 3 → ℝ}
     simp only [mmRHS, Fin.sum_univ_three, zero_mul] at hmul
     dsimp only [K0, K1, K2, c0, c1, c2, a4, a3, a2, a1, a0] at hmul ⊢
     field_simp [h0, h1, h2] at hmul
-    linarith
+    linear_combination hmul
   have ha0 : 0 < a0 := by
     dsimp only [a0, K0, K1, K2]
     exact mul_pos hv0 (mul_pos (mul_pos (hK 0) (hK 1)) (hK 2))
@@ -181,6 +181,10 @@ theorem mm_1species_m_le_3_at_most_3 {v0 d : ℝ} {c K : Fin 3 → ℝ}
     (hpoly (r 3) (hpos 3) (hzero 3))
 
 /-! ### 2. General constructive rational-fraction theorem for ALL `k ≥ 1` (`2k + 1` steady states) -/
+
+private lemma eval_sum_finset {ι : Type*} (s : Finset ι) (f : ι → Polynomial ℝ) (x : ℝ) :
+    (∑ i ∈ s, f i).eval x = ∑ i ∈ s, (f i).eval x := by
+  simpa using map_sum (Polynomial.evalRingHom x) f s
 
 /-- Exact rational-fraction construction achieving `2k + 1` positive steady states with `m = 2k`
     pure Michaelis-Menten channels (`k` inhibition + `k` activation) and strictly positive rates
@@ -272,7 +276,7 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
   have hv_pos : ∀ j : Fin k, 0 < v j := by
     intro j
     let t : Fin (2 * k) := ⟨2 * j.1 + 1, by omega⟩
-    have ht_odd : Odd t.1 := ⟨j.1, by dsimp [t]; omega⟩
+    have ht_odd : Odd t.1 := ⟨j.1, rfl⟩
     have hA_neg : A t < 0 := div_neg_of_pos_of_neg (hprod_pos t) ((hdenom_sign t).2 ht_odd)
     exact div_pos (by linarith) (ha_pos t)
   refine ⟨v0, d, v, w, hv0_pos, by norm_num, hv_pos, hw_pos, ?_⟩
@@ -291,7 +295,7 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
     let D : Polynomial ℝ := P_L - P_R
     have hD_eval0 : D.eval 0 = 0 := by
       simp only [D, P_L, P_R, Polynomial.eval_sub, Polynomial.eval_add, Polynomial.eval_mul,
-        Polynomial.eval_neg, Polynomial.eval_finset_sum, Polynomial.eval_prod,
+        Polynomial.eval_neg, eval_sum_finset, Polynomial.eval_prod,
         Polynomial.eval_C, Polynomial.eval_X, sub_zero, add_zero, mul_zero, zero_mul,
         Finset.sum_const_zero, zero_sub]
       have hprod_neg : (∏ i : Fin (2 * k + 1), (-r i)) = -(∏ i : Fin (2 * k + 1), r i) := by
@@ -303,11 +307,10 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
         ne_of_gt (Finset.prod_pos fun t _ => ha_pos t)
       dsimp only [v0]
       field_simp [hden_ne]
-      ring
     have hD_eval_at : ∀ t : Fin (2 * k), D.eval (-a t) = 0 := by
       intro t
       simp only [D, P_L, P_R, Polynomial.eval_sub, Polynomial.eval_add, Polynomial.eval_mul,
-        Polynomial.eval_neg, Polynomial.eval_finset_sum, Polynomial.eval_prod,
+        Polynomial.eval_neg, eval_sum_finset, Polynomial.eval_prod,
         Polynomial.eval_C, Polynomial.eval_X]
       have hterm1 : (∏ u : Fin (2 * k), (a u + -a t)) = 0 :=
         Finset.prod_eq_zero (Finset.mem_univ t) (by ring)
@@ -391,6 +394,7 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
           2 * k := by
         let p1 := ∏ i : Fin (2 * k + 1), (Polynomial.X - Polynomial.C (r i))
         let p2 := Polynomial.X * (∏ t : Fin (2 * k), (Polynomial.C (a t) + Polynomial.X))
+        change (p1 - p2).natDegree ≤ 2 * k
         have hp2_monic : p2.Monic := Polynomial.monic_X.mul hQ_monic
         have hp2_deg : p2.natDegree = 2 * k + 1 := by
           dsimp only [p2]
@@ -464,12 +468,19 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
                              else Sum.inr ⟨t.1 / 2, by omega⟩
           left_inv := fun s => by
             cases s with
-            | inl j => simp; omega
-            | inr j => simp; omega
+            | inl j =>
+              have hmod : (2 * j.1) % 2 = 0 := by omega
+              simp [hmod]
+            | inr j =>
+              have hmod : (2 * j.1 + 1) % 2 ≠ 0 := by omega
+              have hdiv : (2 * j.1 + 1) / 2 = j.1 := by omega
+              simp [hmod, hdiv]
           right_inv := fun t => by
             by_cases h : t.1 % 2 = 0
-            · simp [h]; ext; omega
-            · simp [h]; ext; omega }
+            · simp only [h, ↓reduceDIte, Sum.elim_inl]
+              ext; dsimp; omega
+            · simp only [h, ↓reduceDIte, Sum.elim_inr]
+              ext; dsimp; omega }
       rw [← Equiv.sum_comp e, Fintype.sum_sum_type]
       rfl
     have hf_rewrite : f x = v0 - x + ∑ t : Fin (2 * k), (-A t / a t) * x / (a t + x) := by
@@ -479,7 +490,7 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
     rw [hf_rewrite, eq_div_iff hQ_ne]
     have hev := congrArg (Polynomial.eval x) hPL_eq_PR
     simp only [P_L, P_R, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_mul,
-      Polynomial.eval_neg, Polynomial.eval_finset_sum, Polynomial.eval_prod,
+      Polynomial.eval_neg, eval_sum_finset, Polynomial.eval_prod,
       Polynomial.eval_C, Polynomial.eval_X] at hev
     rw [← hev, add_mul, Finset.sum_mul]
     congr 1
@@ -496,7 +507,7 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
     intro x hx
     rw [hf_eq x hx]
     have hQ_ne : (∏ t : Fin (2 * k), (a t + x)) ≠ 0 :=
-      ne_of_gt (Finset.prod_pos fun t _ => add_pos (ha_pos t) hx)
+      ne_of_gt (Finset.prod_pos (s := Finset.univ) fun t _ => add_pos (ha_pos t) hx)
     rw [div_eq_zero_iff, neg_eq_zero, Finset.prod_eq_zero_iff]
     constructor
     · rintro (⟨i, _, hi⟩ | hQ0)
@@ -520,15 +531,17 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
       dsimp only [g, h]
       rw [← Finset.mul_prod_erase Finset.univ (fun j => x - r j) (Finset.mem_univ i)]
       ring
+    have hQ_pos : 0 < ∏ t : Fin (2 * k), (a t + r i) :=
+      Finset.prod_pos (s := Finset.univ) fun t _ => add_pos (ha_pos t) (hr_pos i)
     have hh_cont : ContinuousAt h (r i) := by
       dsimp only [h]
-      refine ContinuousAt.div ?_ ?_ (ne_of_gt (Finset.prod_pos fun t _ => add_pos (ha_pos t) (hr_pos i)))
-      · exact (continuous_finset_prod _ fun j _ => by fun_prop).neg.continuousAt
-      · exact (continuous_finset_prod _ fun t _ => by fun_prop).continuousAt
+      have hnum : ContinuousAt (fun x : ℝ => -(∏ j ∈ Finset.univ.erase i, (x - r j))) (r i) := by
+        fun_prop
+      have hden : ContinuousAt (fun x : ℝ => ∏ t : Fin (2 * k), (a t + x)) (r i) := by
+        fun_prop
+      exact hnum.div hden (ne_of_gt hQ_pos)
     have hderiv_g : HasDerivAt g (h (r i)) (r i) := by
       rw [hg_eq]
-      have h1 : HasDerivAt (fun x : ℝ => x - r i) 1 (r i) := (hasDerivAt_id (r i)).sub_const (r i)
-      -- Since `(r i - r i) = 0`, product rule works with only `ContinuousAt h (r i)`:
       rw [hasDerivAt_iff_tendsto_slope_zero]
       have hsim : (fun t : ℝ => t⁻¹ • (((r i + t - r i) * h (r i + t)) - (r i - r i) * h (r i))) =ᶠ[nhdsWithin 0 {(0 : ℝ)}ᶜ]
           fun t : ℝ => h (r i + t) := by
@@ -537,12 +550,12 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
         simp only [smul_eq_mul, add_sub_cancel_left, sub_self, zero_mul, sub_zero]
         field_simp [ht']
       rw [Filter.tendsto_congr' hsim]
-      exact (hh_cont.comp (by fun_prop : ContinuousAt (fun t : ℝ => r i + t) 0)).tendsto.mono_left
-        nhdsWithin_le_nhds
+      have hh0 : ContinuousAt h (r i + 0) := by simpa using hh_cont
+      have hcomp : ContinuousAt (fun t : ℝ => h (r i + t)) 0 :=
+        hh0.comp (by fun_prop : ContinuousAt (fun t : ℝ => r i + t) 0)
+      simpa using hcomp.tendsto.mono_left nhdsWithin_le_nhds
     rw [hderiv_g.deriv]
     -- Determine exact sign of `h (r i) = -(∏_{j≠i} (r i - r j)) / Q(r i)`:
-    have hQ_pos : 0 < ∏ t : Fin (2 * k), (a t + r i) :=
-      Finset.prod_pos fun t _ => add_pos (ha_pos t) (hr_pos i)
     let Rlt : Finset (Fin (2 * k + 1)) := Finset.univ.filter (fun j => j < i)
     let Rgt : Finset (Fin (2 * k + 1)) := Finset.univ.filter (fun j => i < j)
     have hdisj : Disjoint Rlt Rgt := by
@@ -577,6 +590,7 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
           exact Fin.ext (by omega)
         · intro m hm
           rw [Finset.mem_range] at hm
+          have hi2 := i.2
           refine ⟨⟨i.1 + m + 1, by omega⟩, ?_, by omega⟩
           simp only [Rgt, Finset.mem_filter, Finset.mem_univ, true_and]
           exact Fin.mk_lt_mk.mpr (by omega)
@@ -603,7 +617,7 @@ theorem mm_1species_general_2k_plus_1 (k : ℕ) (hk : 1 ≤ k)
 /-! ### 3. Minimal integer 4-channel tristable witness (`{1, 2, 3, 4, 5}`) + 4 exact folds -/
 
 /-- Exact integer 4-channel Michaelis-Menten ODE (`v0` parameterized; default `v0 = 5`). -/
-def mm4RHS (v0 x : ℝ) : ℝ :=
+noncomputable def mm4RHS (v0 x : ℝ) : ℝ :=
   v0 - x - 120 * x / (1 + x) + 630 * x / (2 + x) - 1120 * x / (3 + x) + 630 * x / (4 + x)
 
 lemma mm4RHS_five_factor {x : ℝ} (hx : 0 < x) :
@@ -629,16 +643,17 @@ lemma hasDerivAt_mm4RHS (v0 : ℝ) {x : ℝ} (hx : 0 < x) :
     intro c K hK
     have hnum : HasDerivAt (fun y : ℝ => c * y) c x := by
       simpa using (hasDerivAt_id x).const_mul c
-    have hden : HasDerivAt (fun y : ℝ => K + y) 1 x := by
-      simpa using (hasDerivAt_const x K).add (hasDerivAt_id x)
+    have hden : HasDerivAt (fun y : ℝ => K + y) 1 x :=
+      (hasDerivAt_id x).const_add K
     convert hnum.div hden hK using 1
     field_simp [hK]; ring
   have hd0 : HasDerivAt (fun y : ℝ => v0 - y) (-1) x := by
-    simpa using (hasDerivAt_const x v0).sub (hasDerivAt_id x)
+    simpa using (hasDerivAt_id x).const_sub v0
   have hd := (((hd0.sub (d_term 120 1 h1)).add (d_term 630 2 h2)).sub
     (d_term 1120 3 h3)).add (d_term 630 4 h4)
   convert hd using 1
-  ring
+  · ext y; unfold mm4RHS; simp
+  · ring
 
 /-- Sharp minimal `m = 4` tristable witness (`v0 = 5`): exact positive steady-state set
     `{1, 2, 3, 4, 5}`, alternating stability (`1, 3, 5` stable; `2, 4` unstable), and 4 exact
@@ -742,7 +757,7 @@ theorem mm_1species_m4_tristable_5_and_folds :
 /-! ### 4. Minimal integer 6-channel tetrastable witness (`{1, 2, 3, 4, 5, 6, 7}`) -/
 
 /-- Exact integer 6-channel Michaelis-Menten ODE realizing tetrastability (7 steady states). -/
-def mm6RHS (x : ℝ) : ℝ :=
+noncomputable def mm6RHS (x : ℝ) : ℝ :=
   7 - x - 336 * x / (1 + x) + 3780 * x / (2 + x) - 16800 * x / (3 + x) +
     34650 * x / (4 + x) - 33264 * x / (5 + x) + 12012 * x / (6 + x)
 
@@ -774,17 +789,18 @@ lemma hasDerivAt_mm6RHS {x : ℝ} (hx : 0 < x) :
     intro c K hK
     have hnum : HasDerivAt (fun y : ℝ => c * y) c x := by
       simpa using (hasDerivAt_id x).const_mul c
-    have hden : HasDerivAt (fun y : ℝ => K + y) 1 x := by
-      simpa using (hasDerivAt_const x K).add (hasDerivAt_id x)
+    have hden : HasDerivAt (fun y : ℝ => K + y) 1 x :=
+      (hasDerivAt_id x).const_add K
     convert hnum.div hden hK using 1
     field_simp [hK]; ring
   have hd0 : HasDerivAt (fun y : ℝ => (7 : ℝ) - y) (-1) x := by
-    simpa using (hasDerivAt_const x (7 : ℝ)).sub (hasDerivAt_id x)
+    simpa using (hasDerivAt_id x).const_sub (7 : ℝ)
   have hd := (((((hd0.sub (d_term 336 1 h1)).add (d_term 3780 2 h2)).sub
     (d_term 16800 3 h3)).add (d_term 34650 4 h4)).sub
     (d_term 33264 5 h5)).add (d_term 12012 6 h6)
   convert hd using 1
-  ring
+  · ext y; unfold mm6RHS; simp
+  · ring
 
 /-- Sharp minimal `m = 6` tetrastable witness: exact positive steady-state set `{1, ..., 7}`
     with 4 exponentially stable states (`1, 3, 5, 7`) and 3 unstable states (`2, 4, 6`). -/

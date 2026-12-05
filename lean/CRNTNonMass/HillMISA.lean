@@ -1,5 +1,7 @@
 import CRNTNonMass.Interval
 import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
+import Mathlib.Analysis.Complex.ExponentialBounds
+import Mathlib.Analysis.MeanInequalities
 import Mathlib.Analysis.Calculus.FDeriv.Basic
 import Mathlib.Analysis.Calculus.FDeriv.Add
 import Mathlib.Analysis.Calculus.FDeriv.Mul
@@ -53,7 +55,9 @@ private lemma rpow_clearance_identity {a d h x : ℝ} (hx : 0 < x) :
       _ = x ^ (1 - h) * (1 + x ^ h) := by ring
   rw [hfac]
   field_simp [hden1, ne_of_gt h2]
-  nlinarith [hprod]
+  have hax : a * x ^ h * x ^ (1 - h) = a * x := by
+    rw [mul_assoc, mul_comm (x ^ h), hprod]
+  linear_combination -hax
 
 private lemma rpow_clearance_strictMono {a d h x1 x2 : ℝ}
     (ha : 0 < a) (hh1 : h ≤ 1) (hx1 : 0 < x1) (hlt : x1 < x2) :
@@ -76,17 +80,17 @@ private lemma misa_ratio_step {a b K d h1 h2 x1 x2 y1 y2 : ℝ}
     y2 < y1 ∧ x2 / x1 < y1 / y2 := by
   set g1 : ℝ := d - a / (x1 ^ (1 - h1) + x1)
   set g2 : ℝ := d - a / (x2 ^ (1 - h1) + x2)
-  have h1 : x1 * g1 = b / (K + y1 ^ h2) := by
+  have heq_g1 : x1 * g1 = b / (K + y1 ^ h2) := by
     have := rpow_clearance_identity (a := a) (d := d) (h := h1) hx1
     linarith
-  have h2 : x2 * g2 = b / (K + y2 ^ h2) := by
+  have heq_g2 : x2 * g2 = b / (K + y2 ^ h2) := by
     have := rpow_clearance_identity (a := a) (d := d) (h := h1) hx2
     linarith
   have hg_lt : g1 < g2 := rpow_clearance_strictMono ha hh1 hx1 hlt
   have hden1_pos : 0 < K + y1 ^ h2 := add_pos hK (Real.rpow_pos_of_pos hy1 h2)
   have hden2_pos : 0 < K + y2 ^ h2 := add_pos hK (Real.rpow_pos_of_pos hy2 h2)
   have hg1_pos : 0 < g1 := by
-    have hprod : 0 < x1 * g1 := by rw [h1]; exact div_pos hb hden1_pos
+    have hprod : 0 < x1 * g1 := by rw [heq_g1]; exact div_pos hb hden1_pos
     nlinarith
   have hprod_lt : x1 * g1 < x2 * g2 := by nlinarith
   have hfrac_lt : b / (K + y1 ^ h2) < b / (K + y2 ^ h2) := by linarith
@@ -105,7 +109,7 @@ private lemma misa_ratio_step {a b K d h1 h2 x1 x2 y1 y2 : ℝ}
     rw [div_lt_div_iff₀ hx1 (mul_pos hx1 hg1_pos)]
     nlinarith
   have hstep2 : (x2 * g2) / (x1 * g1) = (K + y1 ^ h2) / (K + y2 ^ h2) := by
-    rw [h1, h2]
+    rw [heq_g1, heq_g2]
     field_simp [ne_of_gt hb, ne_of_gt hden1_pos, ne_of_gt hden2_pos]
   have hstep3 : (K + y1 ^ h2) / (K + y2 ^ h2) < (y1 / y2) ^ h2 := by
     rw [Real.div_rpow (le_of_lt hy1) (le_of_lt hy2)]
@@ -150,7 +154,7 @@ theorem misa_unique_for_h_le_1
     have hden2 : K1 + y2 ^ h2 ≠ 0 := ne_of_gt (add_pos hK1 (Real.rpow_pos_of_pos hy2 h2))
     have hpow : y1 ^ h2 = y2 ^ h2 := by
       have : b1 * (K1 + y2 ^ h2) = b1 * (K1 + y1 ^ h2) := by
-        field_simp [hden1, hden2] at hfrac; linarith
+        rwa [div_eq_div_iff hden1 hden2] at hfrac
       nlinarith
     have h1 := congrArg (fun z : ℝ => z ^ h2⁻¹) hpow
     rw [← Real.rpow_mul (le_of_lt hy1), ← Real.rpow_mul (le_of_lt hy2),
@@ -204,9 +208,12 @@ theorem misa_cusp_window_all_h_gt_1 {h : ℝ} (hh : 1 < h) :
       have hprod := hd1.mul hd2
       have hlin : HasDerivAt (fun s : ℝ => 2 * s * Real.log 2) (2 * Real.log 2) t := by
         have := ((hasDerivAt_id t).const_mul (2 : ℝ)).mul_const (Real.log 2)
-        convert this using 1; ring
+        convert this using 1
+        · ext s; simp
+        · ring
       convert hprod.sub hlin using 1
-      field_simp [ht1]; ring
+      · ext s; simp [q]
+      · field_simp [ht1]; ring
     have hq_strict : StrictMonoOn q (Set.Ici 1) := by
       apply strictMonoOn_of_deriv_pos (convex_Ici 1)
       · exact fun t ht => (hq_deriv t ht).continuousAt.continuousWithinAt
@@ -310,7 +317,8 @@ theorem misa_cusp_window_all_h_gt_1 {h : ℝ} (hh : 1 < h) :
     have hden_d : HasDerivAt (fun t : ℝ => 1 + t ^ h) (h * x ^ (h - 1)) x := hp.const_add 1
     have hq := (hasDerivAt_id x).sub (hnum.div hden_d hden)
     convert hq using 1
-    field_simp [hden]; ring
+    · ext s; simp [psiHill]
+    · field_simp [hden]; ring
   set d0 : ℝ := 1 - a * h * x0 ^ (h - 1) / (1 + x0 ^ h) ^ 2
   have hd_x0_neg : d0 < 0 := by
     have hx0_h : x0 ^ h = (h - 1) / (h + 1) := by
@@ -338,10 +346,11 @@ theorem misa_cusp_window_all_h_gt_1 {h : ℝ} (hh : 1 < h) :
         rw [hpow_comb]; ring
       rw [hsq]
       field_simp [h1, h2, h3, h4, h5]
+      ring
     dsimp only [d0]
     have h1 : a * h * x0 ^ (h - 1) / (1 + x0 ^ h) ^ 2 = a * (h * x0 ^ (h - 1) / (1 + x0 ^ h) ^ 2) := by
       ring
-    rw [h1, hval]
+    rw [h1, hval, mul_one_div]
     have hlt1 : 1 < a / aFold h := (one_lt_div hAF_pos).mpr ha_lo
     linarith
   -- Extract `x_minus < x0 < x_plus` with `psiHill(x_minus) > c > psiHill(x_plus)`:
@@ -417,14 +426,14 @@ noncomputable def misaRHS (h a b K : ℝ) (x : Fin 2 → ℝ) : Fin 2 → ℝ :=
     | ⟨1, _⟩ => a * x 1 ^ h / (1 + x 1 ^ h) + b / (K ^ h + x 0 ^ h) - x 1
 
 /-- Exact rationalized coordinates `(u, v) = (√x, √y)` for `h = 3/2`, `(a, K) = (7/4, 4)`. -/
-def misa32UV1 (b : ℝ) (p : ℝ × ℝ) : ℝ :=
+noncomputable def misa32UV1 (b : ℝ) (p : ℝ × ℝ) : ℝ :=
   (7 / 4 : ℝ) * p.1 ^ 3 / (1 + p.1 ^ 3) + b / (8 + p.2 ^ 3) - p.1 ^ 2
 
-def misa32UV2 (b : ℝ) (p : ℝ × ℝ) : ℝ :=
+noncomputable def misa32UV2 (b : ℝ) (p : ℝ × ℝ) : ℝ :=
   (7 / 4 : ℝ) * p.2 ^ 3 / (1 + p.2 ^ 3) + b / (8 + p.1 ^ 3) - p.2 ^ 2
 
 /-- Explicit 2x2 Jacobian of `misaRHS (3/2) (7/4) b 4` at `(u^2, v^2)` (`u, v > 0`). -/
-def misa32JacXY (b u v : ℝ) : Matrix (Fin 2) (Fin 2) ℝ :=
+noncomputable def misa32JacXY (b u v : ℝ) : Matrix (Fin 2) (Fin 2) ℝ :=
   !![(21 / 8 : ℝ) * u / (1 + u ^ 3) ^ 2 - 1, -(3 / 2 : ℝ) * b * v / (8 + v ^ 3) ^ 2;
      -(3 / 2 : ℝ) * b * u / (8 + u ^ 3) ^ 2, (21 / 8 : ℝ) * v / (1 + v ^ 3) ^ 2 - 1]
 
@@ -439,17 +448,15 @@ lemma rpow_one_half_sq {u : ℝ} (hu : 0 < u) : (u ^ 2 : ℝ) ^ ((3 : ℝ) / 2 -
   norm_num
 
 lemma four_rpow_three_halves : (4 : ℝ) ^ ((3 : ℝ) / 2) = 8 := by
-  have h := rpow_three_halves_sq (u := 2) (by norm_num)
-  norm_num at h
-  exact h
+  rw [show (4 : ℝ) = (2 : ℝ) ^ 2 by norm_num, rpow_three_halves_sq (by norm_num)]
+  norm_num
 
 /-- `misaRHS (3/2) (7/4) b 4 ![u^2, v^2]` agrees identically with `(misa32UV1 b (u,v), misa32UV2 b (u,v))`. -/
 lemma misaRHS_32_sq {b u v : ℝ} (hu : 0 < u) (hv : 0 < v) :
     misaRHS (3 / 2) (7 / 4) b 4 ![u ^ 2, v ^ 2] 0 = misa32UV1 b (u, v) ∧
     misaRHS (3 / 2) (7 / 4) b 4 ![u ^ 2, v ^ 2] 1 = misa32UV2 b (u, v) := by
-  simp only [misaRHS, misa32UV1, misa32UV2, Matrix.cons_val_zero, Matrix.cons_val_one,
-    rpow_three_halves_sq hu, rpow_three_halves_sq hv, four_rpow_three_halves]
-  exact ⟨rfl, rfl⟩
+  simp [misaRHS, misa32UV1, misa32UV2, rpow_three_halves_sq hu, rpow_three_halves_sq hv,
+    four_rpow_three_halves]
 
 /-- Mathlib's Fréchet derivative matrix `fderivMatrix (misaRHS (3/2) (7/4) b 4) ![u^2, v^2]`
     coincides identically with `misa32JacXY b u v` for all `u, v > 0`. -/
@@ -460,7 +467,6 @@ theorem fderivMatrix_misa32_eq {b u v : ℝ} (hu : 0 < u) (hv : 0 < v) :
   have hx1 : 0 < x 1 := by simp [x]; positivity
   let p0 : (Fin 2 → ℝ) →L[ℝ] ℝ := ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 2 => ℝ) 0
   let p1 : (Fin 2 → ℝ) →L[ℝ] ℝ := ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 2 => ℝ) 1
-  -- Scalar derivative helpers for `t ↦ (7/4) * t^(3/2)/(1 + t^(3/2)) - t` and `t ↦ b/(8 + t^(3/2))`:
   have hact : ∀ t : ℝ, 0 < t →
       HasDerivAt (fun s : ℝ => (7 / 4 : ℝ) * s ^ ((3 : ℝ) / 2) / (1 + s ^ ((3 : ℝ) / 2)) - s)
         ((21 / 8 : ℝ) * t ^ ((3 : ℝ) / 2 - 1) / (1 + t ^ ((3 : ℝ) / 2)) ^ 2 - 1) t := by
@@ -471,7 +477,8 @@ theorem fderivMatrix_misa32_eq {b u v : ℝ} (hu : 0 < u) (hv : 0 < v) :
       have := Real.rpow_pos_of_pos ht (3 / 2); linarith
     have hq := (hpow.const_mul (7 / 4 : ℝ)).div (hpow.const_add 1) hden
     convert hq.sub (hasDerivAt_id t) using 1
-    field_simp [hden]; ring
+    · ext s; simp
+    · field_simp [hden]; ring
   have hinh : ∀ t : ℝ, 0 < t →
       HasDerivAt (fun s : ℝ => b / (4 ^ ((3 : ℝ) / 2) + s ^ ((3 : ℝ) / 2)))
         (-(3 / 2 : ℝ) * b * t ^ ((3 : ℝ) / 2 - 1) / (4 ^ ((3 : ℝ) / 2) + t ^ ((3 : ℝ) / 2)) ^ 2) t := by
@@ -482,36 +489,43 @@ theorem fderivMatrix_misa32_eq {b u v : ℝ} (hu : 0 < u) (hv : 0 < v) :
       rw [four_rpow_three_halves]; have := Real.rpow_pos_of_pos ht (3 / 2); linarith
     have hq := (hasDerivAt_const t b).div (hpow.const_add _) hden
     convert hq using 1
-    field_simp [hden]; ring
+    · ext s; simp
+    · field_simp [hden]; ring
   have hc0 : HasFDerivAt (fun y : Fin 2 → ℝ => misaRHS (3 / 2) (7 / 4) b 4 y 0)
       (misa32JacXY b u v 0 0 • p0 + misa32JacXY b u v 0 1 • p1) x := by
     have hd0 := (hact (x 0) hx0).comp_hasFDerivAt x (hasFDerivAt_apply (0 : Fin 2) x)
     have hd1 := (hinh (x 1) hx1).comp_hasFDerivAt x (hasFDerivAt_apply (1 : Fin 2) x)
     have hsum := hd0.add hd1
     have hfun : (fun y : Fin 2 → ℝ => misaRHS (3 / 2) (7 / 4) b 4 y 0) =
-        fun y => ((7 / 4 : ℝ) * y 0 ^ ((3 : ℝ) / 2) / (1 + y 0 ^ ((3 : ℝ) / 2)) - y 0) +
-          b / (4 ^ ((3 : ℝ) / 2) + y 1 ^ ((3 : ℝ) / 2)) := by
+        ((fun s : ℝ => (7 / 4 : ℝ) * s ^ ((3 : ℝ) / 2) / (1 + s ^ ((3 : ℝ) / 2)) - s) ∘ fun y => y 0) +
+        ((fun s : ℝ => b / (4 ^ ((3 : ℝ) / 2) + s ^ ((3 : ℝ) / 2))) ∘ fun y => y 1) := by
       ext y; simp [misaRHS]; ring
-    rw [hfun]
-    convert hsum using 1
-    ext w
-    simp [x, p0, p1, misa32JacXY, rpow_three_halves_sq hu, rpow_three_halves_sq hv,
-      rpow_one_half_sq hu, rpow_one_half_sq hv, four_rpow_three_halves]
+    have hder : misa32JacXY b u v 0 0 • p0 + misa32JacXY b u v 0 1 • p1 =
+        ((21 / 8 : ℝ) * (x 0) ^ ((3 : ℝ) / 2 - 1) / (1 + (x 0) ^ ((3 : ℝ) / 2)) ^ 2 - 1) • p0 +
+        (-(3 / 2 : ℝ) * b * (x 1) ^ ((3 : ℝ) / 2 - 1) / (4 ^ ((3 : ℝ) / 2) + (x 1) ^ ((3 : ℝ) / 2)) ^ 2) • p1 := by
+      ext w
+      simp [x, p0, p1, misa32JacXY, rpow_three_halves_sq hu, rpow_three_halves_sq hv,
+        rpow_one_half_sq hu, rpow_one_half_sq hv, four_rpow_three_halves]
+    rw [hfun, hder]
+    exact hsum
   have hc1 : HasFDerivAt (fun y : Fin 2 → ℝ => misaRHS (3 / 2) (7 / 4) b 4 y 1)
       (misa32JacXY b u v 1 0 • p0 + misa32JacXY b u v 1 1 • p1) x := by
     have hd0 := (hinh (x 0) hx0).comp_hasFDerivAt x (hasFDerivAt_apply (0 : Fin 2) x)
     have hd1 := (hact (x 1) hx1).comp_hasFDerivAt x (hasFDerivAt_apply (1 : Fin 2) x)
     have hsum := hd1.add hd0
     have hfun : (fun y : Fin 2 → ℝ => misaRHS (3 / 2) (7 / 4) b 4 y 1) =
-        fun y => ((7 / 4 : ℝ) * y 1 ^ ((3 : ℝ) / 2) / (1 + y 1 ^ ((3 : ℝ) / 2)) - y 1) +
-          b / (4 ^ ((3 : ℝ) / 2) + y 0 ^ ((3 : ℝ) / 2)) := by
+        ((fun s : ℝ => (7 / 4 : ℝ) * s ^ ((3 : ℝ) / 2) / (1 + s ^ ((3 : ℝ) / 2)) - s) ∘ fun y => y 1) +
+        ((fun s : ℝ => b / (4 ^ ((3 : ℝ) / 2) + s ^ ((3 : ℝ) / 2))) ∘ fun y => y 0) := by
       ext y; simp [misaRHS]; ring
-    rw [hfun]
-    convert hsum using 1
-    ext w
-    simp [x, p0, p1, misa32JacXY, rpow_three_halves_sq hu, rpow_three_halves_sq hv,
-      rpow_one_half_sq hu, rpow_one_half_sq hv, four_rpow_three_halves]
-    ring
+    have hder : misa32JacXY b u v 1 0 • p0 + misa32JacXY b u v 1 1 • p1 =
+        ((21 / 8 : ℝ) * (x 1) ^ ((3 : ℝ) / 2 - 1) / (1 + (x 1) ^ ((3 : ℝ) / 2)) ^ 2 - 1) • p1 +
+        (-(3 / 2 : ℝ) * b * (x 0) ^ ((3 : ℝ) / 2 - 1) / (4 ^ ((3 : ℝ) / 2) + (x 0) ^ ((3 : ℝ) / 2)) ^ 2) • p0 := by
+      ext w
+      simp [x, p0, p1, misa32JacXY, rpow_three_halves_sq hu, rpow_three_halves_sq hv,
+        rpow_one_half_sq hu, rpow_one_half_sq hv, four_rpow_three_halves]
+      ring
+    rw [hfun, hder]
+    exact hsum
   have hfderiv : HasFDerivAt (misaRHS (3 / 2) (7 / 4) b 4)
       (ContinuousLinearMap.pi fun i => match i with
         | ⟨0, _⟩ => misa32JacXY b u v 0 0 • p0 + misa32JacXY b u v 0 1 • p1
@@ -677,14 +691,15 @@ theorem misa_h32_box_cert {uc vc b11 b12 b21 b22 : ℚ} {kind : ℕ}
       have hp2 : HasDerivAt (fun s : ℝ => s ^ 2) (2 * x0) (x0 + (0 : ℝ) * dx) := by
         rw [hx00]; simpa using hasDerivAt_pow 2 x0
       have h3 : HasDerivAt (fun t : ℝ => (x0 + t * dx) ^ 3) (3 * x0 ^ 2 * dx) 0 := by
-        convert hp3.comp (0 : ℝ) hlin using 1; ring
+        convert hp3.comp (0 : ℝ) hlin using 1
       have h2 : HasDerivAt (fun t : ℝ => (x0 + t * dx) ^ 2) (2 * x0 * dx) 0 := by
-        convert hp2.comp (0 : ℝ) hlin using 1; ring
+        convert hp2.comp (0 : ℝ) hlin using 1
       have hden : 1 + (x0 + 0 * dx) ^ 3 ≠ 0 := by simp; positivity
       have hq := (h3.const_mul (7 / 4 : ℝ)).div (h3.const_add 1) hden
       convert hq.sub h2 using 1
-      have hden' : 1 + x0 ^ 3 ≠ 0 := by positivity
-      field_simp [hden']; ring
+      · ext t; simp
+      · have hden' : 1 + x0 ^ 3 ≠ 0 := by positivity
+        field_simp [hden']; ring
     have d_inh : ∀ x0 dx : ℝ, 0 < x0 →
         HasDerivAt (fun t : ℝ => (2 / 5 : ℝ) / (8 + (x0 + t * dx) ^ 3))
           (-((6 / 5 : ℝ) * x0 ^ 2 / (8 + x0 ^ 3) ^ 2) * dx) 0 := by
@@ -695,12 +710,13 @@ theorem misa_h32_box_cert {uc vc b11 b12 b21 b22 : ℚ} {kind : ℕ}
       have hp3 : HasDerivAt (fun s : ℝ => s ^ 3) (3 * x0 ^ 2) (x0 + (0 : ℝ) * dx) := by
         rw [hx00]; simpa using hasDerivAt_pow 3 x0
       have h3 : HasDerivAt (fun t : ℝ => (x0 + t * dx) ^ 3) (3 * x0 ^ 2 * dx) 0 := by
-        convert hp3.comp (0 : ℝ) hlin using 1; ring
+        convert hp3.comp (0 : ℝ) hlin using 1
       have hden : 8 + (x0 + 0 * dx) ^ 3 ≠ 0 := by simp; positivity
       have hq := (hasDerivAt_const (0 : ℝ) (2 / 5 : ℝ)).div (h3.const_add 8) hden
       convert hq using 1
-      have hden' : 8 + x0 ^ 3 ≠ 0 := by positivity
-      field_simp [hden']; ring
+      · ext t; simp
+      · have hden' : 8 + x0 ^ 3 ≠ 0 := by positivity
+        field_simp [hden']; ring
     refine ⟨?_, ?_⟩
     · have h := (d_act p.1 d.1 hu0).add (d_inh p.2 d.2 hv0)
       convert h using 1
@@ -723,7 +739,9 @@ theorem misa_h32_box_cert {uc vc b11 b12 b21 b22 : ℚ} {kind : ℕ}
         (le_trans (abs_nonneg _) (le_max_left _ _))) (le_max_left _ _)
     exact_mod_cast this
   have hq1 : (qQ : ℝ) < 1 := by
-    have hq_lt : (qQ : ℝ) < (1 / 2 : ℝ) := by exact_mod_cast hq_half
+    have hq_ltQ : qQ < 1 / 2 := hq_half
+    have hq_lt : (qQ : ℝ) < ((1 / 2 : ℚ) : ℝ) := by exact_mod_cast hq_ltQ
+    norm_num at hq_lt
     linarith
   have hcontr : ∀ p ∈ box2D (uc : ℝ) (vc : ℝ) (misaDelta : ℝ),
       |1 - ((b11 : ℝ) * j11 p + (b12 : ℝ) * j21 p)| + |(b11 : ℝ) * j12 p + (b12 : ℝ) * j22 p| ≤ (qQ : ℝ) ∧
@@ -800,12 +818,14 @@ theorem misa_h32_box_cert {uc vc b11 b12 b21 b22 : ℚ} {kind : ℕ}
       simpa [misaJxyIv, misa32JacXY] using QIv.mem_sub h1 (QIv.mem_const 1)
     · have h1 := QIv.mem_divPos (QIv.mem_mul (QIv.mem_const (3 / 5)) hv_mem) hd8v2 hD8v
       have h2 := QIv.mem_neg h1
-      convert h2 using 1
-      simp [misa32JacXY]; ring
+      have heq : misa32JacXY (2 / 5) u v 0 1 = -(((3 / 5 : ℚ) : ℝ) * v / (8 + v ^ 3) ^ 2) := by
+        simp [misa32JacXY]; ring
+      rw [heq]; simpa [misaJxyIv] using h2
     · have h1 := QIv.mem_divPos (QIv.mem_mul (QIv.mem_const (3 / 5)) hu_mem) hd8u2 hD8u
       have h2 := QIv.mem_neg h1
-      convert h2 using 1
-      simp [misa32JacXY]; ring
+      have heq : misa32JacXY (2 / 5) u v 1 0 = -(((3 / 5 : ℚ) : ℝ) * u / (8 + u ^ 3) ^ 2) := by
+        simp [misa32JacXY]; ring
+      rw [heq]; simpa [misaJxyIv] using h2
     · have h1 := QIv.mem_divPos (QIv.mem_mul (QIv.mem_const (21 / 8)) hv_mem) hd1v2 hD1v
       simpa [misaJxyIv, misa32JacXY] using QIv.mem_sub h1 (QIv.mem_const 1)
   have htr_mem := QIv.mem_add hJxy_mem.1 hJxy_mem.2.2.2
@@ -814,6 +834,7 @@ theorem misa_h32_box_cert {uc vc b11 b12 b21 b22 : ℚ} {kind : ℕ}
   refine ⟨u, v, hp_mem.1, hp_mem.2, hu_pos, hv_pos, hrhs_zero, ?_, ?_⟩
   · intro hk0
     subst hk0
+    dsimp only at hstab
     rw [decide_eq_true_eq] at hstab
     have htr_neg : tr2 (misa32JacXY (2 / 5) u v) < 0 := QIv.neg_of_hi_neg htr_mem hstab.1
     have hdet_pos : 0 < det2 (misa32JacXY (2 / 5) u v) := QIv.pos_of_lo_pos hdet_mem hstab.2
@@ -825,11 +846,13 @@ theorem misa_h32_box_cert {uc vc b11 b12 b21 b22 : ℚ} {kind : ℕ}
     | succ m =>
       cases m with
       | zero =>
+        dsimp only at hstab
         rw [decide_eq_true_eq] at hstab
         have hdet_neg : det2 (misa32JacXY (2 / 5) u v) < 0 := QIv.neg_of_hi_neg hdet_mem hstab
         have h := (unstable_2x2_of_det_neg _ hdet_neg).2
         simpa [IsUnstable, fderivMatrix_misa32_eq hu_pos hv_pos] using h
       | succ _ =>
+        dsimp only at hstab
         rw [decide_eq_true_eq] at hstab
         have htr_pos : 0 < tr2 (misa32JacXY (2 / 5) u v) := QIv.pos_of_lo_pos htr_mem hstab.1
         have hdet_pos : 0 < det2 (misa32JacXY (2 / 5) u v) := QIv.pos_of_lo_pos hdet_mem hstab.2
@@ -837,15 +860,15 @@ theorem misa_h32_box_cert {uc vc b11 b12 b21 b22 : ℚ} {kind : ℕ}
         simpa [IsUnstable, fderivMatrix_misa32_eq hu_pos hv_pos] using h
 
 -- Kernel-checked 2D Krawczyk certificates for all 9 equilibria at h = 3/2, (a, b, K) = (7/4, 2/5, 4):
-private lemma cert_E1 : checkMisaBox (342827/1000000) (342827/1000000) (-86617/10000) (409/2500) (409/2500) (-86617/10000) 0 = true := by decide
-private lemma cert_E2 : checkMisaBox (334341/1000000) (592029/1000000) (-80967/10000) (-1621/2500) (-539/2500) (12809/1000) 1 = true := by decide
-private lemma cert_E3 : checkMisaBox (39947/125000) (163243/200000) (-36709/5000) (2439/5000) (423/5000) (-60721/10000) 0 = true := by decide
-private lemma cert_E4 : checkMisaBox (592029/1000000) (334341/1000000) (12809/1000) (-539/2500) (-1621/2500) (-80967/10000) 1 = true := by decide
-private lemma cert_E5 : checkMisaBox (151603/250000) (151603/250000) (129231/10000) (10823/10000) (10823/10000) (129231/10000) 2 = true := by decide
-private lemma cert_E6 : checkMisaBox (157291/250000) (50489/62500) (134681/10000) (-989/1000) (-6411/10000) (-33857/5000) 1 = true := by decide
-private lemma cert_E7 : checkMisaBox (163243/200000) (39947/125000) (-60721/10000) (423/5000) (2439/5000) (-36709/5000) 0 = true := by decide
-private lemma cert_E8 : checkMisaBox (50489/62500) (157291/250000) (-33857/5000) (-6411/10000) (-989/1000) (134681/10000) 1 = true := by decide
-private lemma cert_E9 : checkMisaBox (199247/250000) (199247/250000) (-81153/10000) (861/1250) (861/1250) (-81153/10000) 0 = true := by decide
+private lemma cert_E1 : checkMisaBox (342827/1000000) (342827/1000000) (-86617/10000) (409/2500) (409/2500) (-86617/10000) 0 = true := by decide +kernel
+private lemma cert_E2 : checkMisaBox (334341/1000000) (592029/1000000) (-80967/10000) (-1621/2500) (-539/2500) (12809/1000) 1 = true := by decide +kernel
+private lemma cert_E3 : checkMisaBox (39947/125000) (163243/200000) (-36709/5000) (2439/5000) (423/5000) (-60721/10000) 0 = true := by decide +kernel
+private lemma cert_E4 : checkMisaBox (592029/1000000) (334341/1000000) (12809/1000) (-539/2500) (-1621/2500) (-80967/10000) 1 = true := by decide +kernel
+private lemma cert_E5 : checkMisaBox (151603/250000) (151603/250000) (129231/10000) (10823/10000) (10823/10000) (129231/10000) 2 = true := by decide +kernel
+private lemma cert_E6 : checkMisaBox (157291/250000) (50489/62500) (134681/10000) (-989/1000) (-6411/10000) (-33857/5000) 1 = true := by decide +kernel
+private lemma cert_E7 : checkMisaBox (163243/200000) (39947/125000) (-60721/10000) (423/5000) (2439/5000) (-36709/5000) 0 = true := by decide +kernel
+private lemma cert_E8 : checkMisaBox (50489/62500) (157291/250000) (-33857/5000) (-6411/10000) (-989/1000) (134681/10000) 1 = true := by decide +kernel
+private lemma cert_E9 : checkMisaBox (199247/250000) (199247/250000) (-81153/10000) (861/1250) (861/1250) (-81153/10000) 0 = true := by decide +kernel
 
 /-- Certified non-integer quadrastability at `h = 3/2`, `(a, b, K) = (7/4, 2/5, 4)`:
     there exist 9 pairwise-distinct strictly positive steady states of `misaRHS (3/2) (7/4) (2/5) 4`,
@@ -915,11 +938,11 @@ theorem misa_h32_quadrastable_9 :
 /-! ### 4. Certified 2D fold bifurcations at non-integer `h = 3/2` -/
 
 /-- Exact symmetric-branch bifurcation parameter `b(u) = (8 + u^3) (u^2 - (7/4) u^3 / (1 + u^3))`. -/
-def misa32SymB (u : ℝ) : ℝ :=
+noncomputable def misa32SymB (u : ℝ) : ℝ :=
   (8 + u ^ 3) * (u ^ 2 - (7 / 4 : ℝ) * u ^ 3 / (1 + u ^ 3))
 
 /-- Exact symmetric-branch tangent-eigenvalue factor `λ_+(u) = J11(u) + J12(u)`. -/
-def misa32SymEig (u : ℝ) : ℝ :=
+noncomputable def misa32SymEig (u : ℝ) : ℝ :=
   ((21 / 8 : ℝ) * u / (1 + u ^ 3) ^ 2 - 1) - (3 / 2 : ℝ) * misa32SymB u * u / (8 + u ^ 3) ^ 2
 
 private lemma misa32SymB_pos {u : ℝ} (hu : 0 < u) : 0 < misa32SymB u := by

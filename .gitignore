@@ -1,0 +1,10 @@
+lean/.lake/
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+__pycache__/
+*.pyc
+.DS_Store

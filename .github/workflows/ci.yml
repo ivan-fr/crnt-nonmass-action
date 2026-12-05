@@ -1,0 +1,73 @@
+name: Non-Mass-Action CRNT Formal & 250-Digit Verification CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lean4:
+    name: Lean 4.36.0 Build & Strict Axiom Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Fetch Mathlib cache and build
+        working-directory: lean
+        run: |
+          lake exe cache get
+          lake build
+          lake env lean CheckAxioms.lean | tee axioms.log
+      - name: Verify standard axioms only
+        working-directory: lean
+        run: |
+          python3 -c '
+          lines = [l.strip() for l in open("axioms.log") if "depends on axioms:" in l]
+          assert len(lines) == 27, f"Expected 27 audited theorems, got {len(lines)}"
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for l in lines:
+              axioms = {a.strip() for a in l.split("[")[1].split("]")[0].split(",") if a.strip()}
+              assert axioms <= allowed, f"Disallowed axiom in: {l}"
+          print(f"All {len(lines)} theorems use only standard axioms: {sorted(allowed)}")
+          '
+      - name: Audit forbidden keywords
+        working-directory: lean
+        run: |
+          if grep -rnE "\b(sorry|admit|native_decide|axiom|unsafe|partial)\b" CRNTNonMass CRNTNonMass.lean; then
+            echo "Forbidden keyword detected!"
+            exit 1
+          fi
+          echo "Audit passed: zero forbidden keywords."
+
+  python-250dps:
+    name: 250-Digit mpmath & Exact Rational Verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install mpmath and verify
+        run: |
+          pip install mpmath
+          python3 verify_250dps.py
+
+  latex-paper:
+    name: Pure 7-bit ASCII Check & Tectonic PDF Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify pure 7-bit ASCII LaTeX
+        run: |
+          python3 -c '
+          data = open("paper/crnt_nonmass_action.tex", "rb").read()
+          assert all(b < 128 for b in data), "Non-ASCII byte found!"
+          print("Pure 7-bit ASCII verified.")
+          '
+      - uses: wtfjoke/setup-tectonic@v3
+      - name: Compile PDF
+        working-directory: paper
+        run: tectonic crnt_nonmass_action.tex
